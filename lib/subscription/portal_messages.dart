@@ -1,0 +1,47 @@
+String portalErrorText(String error) {
+  if (emailSendLimited(error)) {
+    return 'Karyawan tersimpan. Email belum terkirim karena batas pengiriman Supabase sudah tercapai. Bagikan tautan aplikasi di bawah, atau coba lagi sekitar satu jam lagi.';
+  }
+  if (error == 'email_failed' || error == 'function_not_found') {
+    return 'Karyawan tersimpan, tetapi email aplikasi belum terkirim.';
+  }
+  if (error.toLowerCase().contains('redirect')) {
+    return 'Karyawan tersimpan, tetapi alamat tujuan email belum diizinkan. Tambahkan alamat itu ke Redirect URLs di Supabase Auth.';
+  }
+  if (error.contains('field_key_missing')) {
+    return 'Data sensitif belum bisa disimpan karena kunci pelindungan di server belum dipasang.';
+  }
+  if (error.contains('employee_limit')) {
+    return 'Paket ini sudah mencapai batas karyawan.';
+  }
+  if (error.contains('subscription_required')) {
+    return 'Pilih paket terlebih dahulu.';
+  }
+  if (error.contains('Code verifier') || error.contains('code verifier')) {
+    return 'Tautan ini tidak bisa dipakai di browser ini. Kirim tautan baru, lalu buka email tersebut.';
+  }
+  return error;
+}
+
+String signInErrorText(String error) {
+  final text = error.toLowerCase();
+  if (text.contains('redirect')) {
+    return 'Alamat portal ini belum diizinkan. Tambahkan alamat itu ke Redirect URLs di Supabase Auth.';
+  }
+  if (text.contains('not enabled') || text.contains('unsupported provider')) {
+    return 'Masuk dengan Google belum diaktifkan pada proyek Supabase.';
+  }
+  return error;
+}
+
+String verificationErrorText(String error) {
+  if (emailSendLimited(error)) {
+    return 'Kode belum terkirim karena batas pengiriman email sudah tercapai. Coba lagi sekitar satu jam lagi.';
+  }
+  return signInErrorText(error);
+}
+
+bool emailSendLimited(String error) {
+  final text = error.toLowerCase().replaceAll('_', ' ');
+  return text.contains('rate limit') || text.contains('email send');
+}

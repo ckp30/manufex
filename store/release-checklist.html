@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manufex — jawaban konsol rilis</title>
+  <style>
+    body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+    code { font-size: 0.95em; }
+    li { margin: 0.35rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Jawaban konsol untuk rilis Manufex</h1>
+  <p>Isi ini mengikuti build yang ada di repositori. Ganti nama hukum organisasi dan URL publik sebelum mengirim.</p>
+
+  <h2>Sebelum mengunggah</h2>
+  <ol>
+    <li>Buat kunci unggah dan salin <code>android/key.properties.example</code> menjadi <code>android/key.properties</code>. Jangan menyimpan kata sandi di git.</li>
+    <li>Host <code>store/privacy.html</code> dan <code>store/terms.html</code> pada HTTPS. Cantumkan nama hukum, alamat, dan email privasi organisasi di kedua halaman dan di kebijakan privasi dalam aplikasi.</li>
+    <li>Target Android sudah API 36. Pustaka native tidak dikompresi agar perangkat halaman 16 KB dapat memasang aplikasi.</li>
+  </ol>
+
+  <h2>Google Play — Keamanan data</h2>
+  <ul>
+    <li>Aplikasi mengumpulkan data. Data tidak dijual dan tidak dibagikan kepada pihak ketiga di luar infrastruktur yang organisasi pasang sendiri.</li>
+    <li>Nama dan ID pengguna (nama pengguna): dikumpulkan, tertaut ke identitas kerja, tujuan fungsionalitas aplikasi, wajib untuk masuk.</li>
+    <li>Data lain: catatan produksi, mutu, dan gudang. Tujuan yang sama. Tidak untuk iklan.</li>
+    <li>Foto tidak dikumpulkan. Gambar hanya dibaca di perangkat untuk sebuah kode, lewat pemilih foto sistem.</li>
+    <li>Lokasi tidak dikumpulkan. Izin lokasi hanya untuk Android 11 ke bawah karena persyaratan Bluetooth lama, dan dibatasi <code>maxSdkVersion=&quot;30&quot;</code>.</li>
+    <li>ID iklan: tidak digunakan. Izinnya dihapus dari manifes. Di konsol jawab bahwa aplikasi tidak memakai advertising ID.</li>
+    <li>Dienkripsi saat transit: ya. Pengguna dapat menghapus salinan di perangkat dari lembar profil.</li>
+    <li>Pembuatan akun di dalam aplikasi: tidak. Akun diterbitkan administrator. Karena itu kewajiban tombol hapus akun Play/Apple untuk akun yang dibuat pengguna tidak berlaku. Jelaskan ini di kolom catatan konsol.</li>
+    <li>Kebijakan foto dan video: tidak ada akses persisten ke galeri.</li>
+  </ul>
+
+  <h2>App Store</h2>
+  <ul>
+    <li>Privacy Nutrition Label sesuai <code>ios/Runner/PrivacyInfo.xcprivacy</code>: nama, ID pengguna, dan data lain, tertaut, tidak untuk pelacakan, tujuan fungsionalitas aplikasi.</li>
+    <li>Enkripsi: hanya HTTPS yang dikecualikan. <code>ITSAppUsesNonExemptEncryption</code> bernilai false.</li>
+    <li>Tujuan kamera, foto, dan Bluetooth ada di <code>Info.plist</code>.</li>
+  </ul>
+
+  <h2>Dasar kebijakan</h2>
+  <ul>
+    <li>Google Play User Data, Photo and Video Permissions, dan target API.</li>
+    <li>App Store Review Guideline 5.1 (privasi) dan manifes privasi Apple.</li>
+    <li>GDPR / UK GDPR Pasal 6, serta UU No. 27 Tahun 2022 Pasal 20 dan Pasal 56.</li>
+  </ul>
+</body>
+</html>

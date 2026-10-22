@@ -1,0 +1,39 @@
+import 'package:manufex/app/router/routes.dart';
+
+enum UserRole {
+  operator,
+  warehouseStaff,
+  qualityControl,
+  admin;
+
+  String get storageValue => switch (this) {
+    UserRole.operator => 'operator',
+    UserRole.warehouseStaff => 'warehouse_staff',
+    UserRole.qualityControl => 'quality_control',
+    UserRole.admin => 'admin',
+  };
+
+  String get homePath => switch (this) {
+    UserRole.operator => AppRoutes.production,
+    UserRole.warehouseStaff => AppRoutes.warehouse,
+    UserRole.qualityControl => AppRoutes.quality,
+    UserRole.admin => AppRoutes.catalog,
+  };
+
+  String get displayLabel => switch (this) {
+    UserRole.operator => 'Production operator',
+    UserRole.warehouseStaff => 'Warehouse staff',
+    UserRole.qualityControl => 'Quality control',
+    UserRole.admin => 'Admin',
+  };
+
+  static UserRole? fromStorage(String? value) {
+    return switch (value) {
+      'operator' => UserRole.operator,
+      'warehouse_staff' => UserRole.warehouseStaff,
+      'quality_control' => UserRole.qualityControl,
+      'admin' => UserRole.admin,
+      _ => null,
+    };
+  }
+}

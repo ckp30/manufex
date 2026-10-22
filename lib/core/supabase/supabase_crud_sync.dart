@@ -1,0 +1,649 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:manufex/core/supabase/remote_table_api.dart';
+import 'package:manufex/core/supabase/supabase_config.dart';
+import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/core/sync/sync_status.dart';
+import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
+import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
+import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
+import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
+import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
+import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
+import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
+import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
+import 'package:manufex/features/production/data/models/packaging_type_model.dart';
+import 'package:manufex/features/production/data/models/production_box_model.dart';
+import 'package:manufex/features/production/data/models/work_order_model.dart';
+import 'package:manufex/features/production/domain/entities/production_box_status.dart';
+import 'package:manufex/features/production/domain/entities/work_order_status.dart';
+import 'package:manufex/features/production/domain/production_codes.dart';
+import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+enum RemoteWrite { unavailable, applied, failed }
+
+/// Pushes Hive edits, then merges newer Supabase rows back into Hive.
+///
+/// A local row is kept when its `updated_at` is the same or newer. Open boxes
+/// stay on the device until they are sealed. A short or empty server read does
+/// not delete local production or warehouse rows.
+class SupabaseCrudSync {
+  SupabaseCrudSync({
+    required RemoteTableApi remote,
+    required WorkOrderLocalService workOrders,
+    required PackagingTypeLocalService packagingTypes,
+    required ProductionBoxLocalService boxes,
+    required CatalogProductLocalService products,
+    WarehouseInboundLocalService? inbounds,
+    RejectScanLocalService? scans,
+    required bool Function() isReady,
+    required Future<bool> Function() isOnline,
+    SharedPreferences? preferences,
+    Stream<bool>? onOnline,
+    SyncGate? gate,
+  }) : _remote = remote,
+       _workOrders = workOrders,
+       _packagingTypes = packagingTypes,
+       _boxes = boxes,
+       _products = products,
+       _inbounds = inbounds,
+       _scans = scans,
+       _isReady = isReady,
+       _isOnline = isOnline,
+       _preferences = preferences,
+       _onOnline = onOnline,
+       _gate = gate ?? SyncGate();
+
+  final RemoteTableApi _remote;
+  final WorkOrderLocalService _workOrders;
+  final PackagingTypeLocalService _packagingTypes;
+  final ProductionBoxLocalService _boxes;
+  final CatalogProductLocalService _products;
+  final WarehouseInboundLocalService? _inbounds;
+  final RejectScanLocalService? _scans;
+  final bool Function() _isReady;
+  final Future<bool> Function() _isOnline;
+  final SharedPreferences? _preferences;
+  final Stream<bool>? _onOnline;
+  final SyncGate _gate;
+
+  static const _deleteKey = 'supabase_pending_deletes';
+
+  Future<bool>? _inFlight;
+  StreamSubscription<bool>? _subscription;
+  final _pendingDeletes = <String>{};
+
+  Future<void> start() async {
+    await sync();
+    _subscription ??= _onOnline?.listen((online) {
+      if (online) unawaited(sync());
+    });
+  }
+
+  /// Merges the current Supabase rows into Hive.
+  ///
+  /// Returns false when the server cannot be read. Local rows stay in place
+  /// in that case. This does not delete Hive rows that the server omitted.
+  Future<bool> replaceLocalWithRemote() async {
+    if (!_isReady() || !await _isOnline()) return false;
+    try {
+      await _pullPackaging();
+      await _pullWorkOrders();
+      await _pullProducts();
+      await _pullBoxes();
+      await _pullReceipts();
+      await _pullRejectScans();
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('Supabase local merge failed: $error\n$stackTrace');
+      return false;
+    }
+  }
+
+  /// Returns true when a full online cycle finished.
+  Future<bool> sync() {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+    late final Future<bool> run;
+    run = _run().whenComplete(() {
+      if (identical(_inFlight, run)) _inFlight = null;
+    });
+    _inFlight = run;
+    return run;
+  }
+
+  /// Deletes on the server when online. Offline deletes are sent on the next sync.
+  Future<RemoteWrite> deleteNow(String table, String id) async {
+    await _rememberDelete(table, id);
+    if (!_isReady() || !await _isOnline()) {
+      return RemoteWrite.unavailable;
+    }
+    try {
+      await _remote.deleteById(table, id);
+      await _forgetDelete(table, id);
+      return RemoteWrite.applied;
+    } catch (error, stackTrace) {
+      debugPrint('Supabase delete failed: $error\n$stackTrace');
+      return RemoteWrite.failed;
+    }
+  }
+
+  Future<bool> _run() {
+    return _gate.run(() async {
+      if (!_isReady()) return false;
+      try {
+        if (!await _isOnline()) return false;
+        await _step('deletes', _flushDeletes);
+        await _step('packaging push', () async {
+          await _pushPackaging();
+        });
+        await _step('packaging pull', _pullPackaging);
+        await _step('work order push', () async {
+          await _pushWorkOrders();
+        });
+        await _step('work order pull', _pullWorkOrders);
+        await _step('catalog push', () async {
+          await _pushProducts();
+        });
+        await _step('catalog pull', _pullProducts);
+        await _step('box push', () async {
+          await _pushSealedBoxes();
+        });
+        await _step('box pull', _pullBoxes);
+        await _step('receipt pull', _pullReceipts);
+        await _step('reject push', () async {
+          await _pushRejectScans();
+        });
+        await _step('reject pull', _pullRejectScans);
+        return true;
+      } catch (error, stackTrace) {
+        debugPrint('Supabase CRUD sync failed: $error\n$stackTrace');
+        return false;
+      }
+    });
+  }
+
+  Future<void> _step(String label, Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error, stackTrace) {
+      debugPrint('Supabase $label failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _flushDeletes() async {
+    final tokens = {..._pendingDeletes, ..._storedDeletes()};
+    final remaining = <String>[];
+    for (final token in tokens) {
+      final split = token.split('|');
+      if (split.length != 2) continue;
+      try {
+        await _remote.deleteById(split[0], split[1]);
+      } catch (error, stackTrace) {
+        remaining.add(token);
+        debugPrint('Supabase delete retry failed: $error\n$stackTrace');
+      }
+    }
+    _pendingDeletes
+      ..clear()
+      ..addAll(remaining);
+    await _preferences?.setStringList(_deleteKey, remaining);
+  }
+
+  Future<bool> _pushPackaging() async {
+    var ok = true;
+    for (final type in _packagingTypes.getAll()) {
+      try {
+        await _remote.upsert(SupabaseTables.packagingTypes, {
+          'id': type.id,
+          'name': type.name,
+          'code': type.code,
+          'max_capacity': type.maxCapacity,
+          'created_at': type.createdAt.toUtc().toIso8601String(),
+          'updated_at': type.updatedAt.toUtc().toIso8601String(),
+        });
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase packaging push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<bool> _pushWorkOrders() async {
+    var ok = true;
+    for (final order in _workOrders.getAll()) {
+      try {
+        await _remote.upsert(SupabaseTables.workOrders, {
+          'id': order.id,
+          'wo_code': order.woNumber,
+          'product_name': order.productName,
+          'barcode': order.barcode,
+          'target_quantity': order.targetQuantity,
+          'status': order.status.storageValue,
+          'is_active': order.status != WorkOrderStatus.closed,
+          'packaging_type_id': order.packagingTypeId,
+          'created_at': order.createdAt.toUtc().toIso8601String(),
+          'updated_at': order.updatedAt.toUtc().toIso8601String(),
+        });
+        await _workOrders.put(
+          order.copyWith(
+            syncStatus: SyncStatus.synced,
+            lastSyncedAt: DateTime.now().toUtc(),
+          ),
+        );
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase work order push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<bool> _pushProducts() async {
+    var ok = true;
+    for (final product in _products.getAll()) {
+      try {
+        await _remote.upsert(SupabaseTables.catalogProducts, {
+          'id': product.id,
+          'name': product.name,
+          'barcode': product.barcode,
+          'is_registered': product.isRegistered,
+          'created_at': product.createdAt.toUtc().toIso8601String(),
+          'updated_at': product.updatedAt.toUtc().toIso8601String(),
+        });
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase catalog push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<bool> _pushSealedBoxes() async {
+    var ok = true;
+    for (final box in _boxes.getAll()) {
+      if (!_isSealed(box)) continue;
+      final order = _workOrders.getById(box.workOrderId);
+      final packaging = _packagingTypes.getById(box.packagingTypeId);
+      final sequence = ProductionCodes.sequenceOf(box.boxNumber);
+      if (order == null || packaging == null || sequence == null) {
+        ok = false;
+        continue;
+      }
+      try {
+        await _remote.upsert(SupabaseTables.productionBoxes, {
+          'id': box.id,
+          'unique_code': box.uniqueCode,
+          'work_order_code': order.woNumber,
+          'packaging_name': packaging.name,
+          'max_capacity': box.maxCapacity,
+          'current_counter': box.contentCounter,
+          'box_number': sequence,
+          'status': box.currentStatus.storageValue,
+          'variance_reason': _inbounds
+              ?.findByProductionBox(box.id)
+              ?.varianceReason,
+          'updated_at': box.updatedAt.toUtc().toIso8601String(),
+        });
+        await _boxes.put(
+          box.copyWith(
+            syncStatus: SyncStatus.synced,
+            lastSyncedAt: DateTime.now().toUtc(),
+          ),
+        );
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase box push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<void> _pullPackaging() async {
+    final rows = await _remote.fetchAll(SupabaseTables.packagingTypes);
+    for (final row in rows) {
+      final incoming = _packaging(row);
+      if (_isPendingDelete(SupabaseTables.packagingTypes, incoming.id)) {
+        continue;
+      }
+      final current = _packagingTypes.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await _packagingTypes.put(incoming);
+    }
+  }
+
+  Future<void> _pullWorkOrders() async {
+    final rows = await _remote.fetchAll(SupabaseTables.workOrders);
+    for (final row in rows) {
+      final current = _workOrders.getById(row['id'] as String);
+      if (_isPendingDelete(SupabaseTables.workOrders, row['id'] as String)) {
+        continue;
+      }
+      final incoming = _workOrder(row, current);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await _workOrders.put(incoming);
+    }
+  }
+
+  Future<void> _pullProducts() async {
+    final rows = await _remote.fetchAll(SupabaseTables.catalogProducts);
+    for (final row in rows) {
+      final incoming = _product(row);
+      if (_isPendingDelete(SupabaseTables.catalogProducts, incoming.id)) {
+        continue;
+      }
+      final current = _products.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await _products.put(incoming);
+    }
+  }
+
+  Future<void> _pullBoxes() async {
+    final rows = await _remote.fetchAll(SupabaseTables.productionBoxes);
+    for (final row in rows) {
+      final incoming = _box(row);
+      if (incoming == null) continue;
+      if (_isPendingDelete(SupabaseTables.productionBoxes, incoming.id)) {
+        continue;
+      }
+      final current = _boxes.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await _boxes.put(incoming);
+    }
+  }
+
+  /// Restores warehouse counts onto this device. A missing table or an empty
+  /// read leaves the Hive receipts in place.
+  Future<void> _pullReceipts() async {
+    final inbounds = _inbounds;
+    if (inbounds == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.warehouseReceipts);
+    for (final row in rows) {
+      final incoming = _receipt(row);
+      if (incoming == null) continue;
+      final current =
+          inbounds.getById(incoming.id) ??
+          inbounds.findByProductionBox(incoming.productionBoxId);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      if (current != null && current.id != incoming.id) {
+        await inbounds.deleteById(current.id);
+      }
+      await inbounds.put(incoming);
+    }
+  }
+
+  Future<void> _pushRejectScans() async {
+    final scans = _scans;
+    if (scans == null) return;
+    for (final scan in scans.pendingSync()) {
+      await _remote.upsert(SupabaseTables.rejectScans, scan.toSyncJson());
+      await scans.markSynced(scan.id, syncedAt: DateTime.now().toUtc());
+    }
+  }
+
+  Future<void> _pullRejectScans() async {
+    final scans = _scans;
+    if (scans == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.rejectScans);
+    for (final row in rows) {
+      final incoming = _rejectScan(row);
+      if (incoming == null) continue;
+      final current = scans.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await scans.put(incoming);
+    }
+  }
+
+  RejectScanModel? _rejectScan(Map<String, dynamic> row) {
+    final id = row['id'];
+    final barcode = row['barcode'];
+    final workOrderId = row['work_order_id'];
+    final productName = row['product_name'];
+    if (id is! String ||
+        barcode is! String ||
+        workOrderId is! String ||
+        productName is! String) {
+      return null;
+    }
+    final updatedAt = _time(row['updated_at']);
+    return RejectScanModel(
+      id: id,
+      barcode: barcode,
+      workOrderId: workOrderId,
+      productName: productName,
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+      syncStatus: SyncStatus.synced,
+      lastSyncedAt: updatedAt,
+    );
+  }
+
+  /// True when the Hive row is as new as the server row and must be kept.
+  bool _keepsLocal(DateTime? local, DateTime remote) {
+    if (local == null) return false;
+    return !local.toUtc().isBefore(remote.toUtc());
+  }
+
+  PackagingTypeModel _packaging(Map<String, dynamic> row) {
+    final updatedAt = _time(row['updated_at']);
+    final name = row['name'] as String;
+    final code = (row['code'] as String?)?.trim();
+    return PackagingTypeModel(
+      id: row['id'] as String,
+      code: code == null || code.isEmpty ? _codeFromName(name) : code,
+      name: name,
+      maxCapacity: _int(row['max_capacity']),
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+    );
+  }
+
+  WorkOrderModel _workOrder(Map<String, dynamic> row, WorkOrderModel? current) {
+    final updatedAt = _time(row['updated_at']);
+    final createdAt = row['created_at'] == null
+        ? current?.createdAt ?? updatedAt
+        : _time(row['created_at']);
+    final target =
+        _intOrNull(row['target_quantity']) ?? current?.targetQuantity ?? 1;
+    return WorkOrderModel(
+      id: row['id'] as String,
+      woNumber: row['wo_code'] as String,
+      productName: row['product_name'] as String,
+      barcode: (row['barcode'] as String?) ?? current?.barcode ?? '',
+      targetQuantity: target,
+      packagingTypeId:
+          row['packaging_type_id'] as String? ?? current?.packagingTypeId,
+      status: _orderStatus(row, current),
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      syncStatus: SyncStatus.synced,
+      lastSyncedAt: updatedAt,
+    );
+  }
+
+  CatalogProductModel _product(Map<String, dynamic> row) {
+    final updatedAt = _time(row['updated_at']);
+    return CatalogProductModel(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      barcode: row['barcode'] as String,
+      isRegistered: row['is_registered'] == true,
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+    );
+  }
+
+  ProductionBoxModel? _box(Map<String, dynamic> row) {
+    final order = _orderByCode(row['work_order_code'] as String);
+    final packaging = _packagingByName(row['packaging_name'] as String);
+    if (order == null || packaging == null) return null;
+    final updatedAt = _time(row['updated_at']);
+    final status = _boxStatus(row['status'] as String);
+    final number = ProductionCodes.boxNumber(_int(row['box_number']));
+    final code = row['unique_code'] as String;
+    final current = _boxes.getById(row['id'] as String);
+    return ProductionBoxModel(
+      id: row['id'] as String,
+      boxNumber: number,
+      uniqueCode: code,
+      qrData: code,
+      workOrderId: order.id,
+      packagingTypeId: packaging.id,
+      maxCapacity: _int(row['max_capacity']),
+      contentCounter: _int(row['current_counter']),
+      currentStatus: status,
+      createdAt: current?.createdAt ?? updatedAt,
+      updatedAt: updatedAt,
+      inTransitAt: switch (status) {
+        ProductionBoxStatus.inProduction => null,
+        ProductionBoxStatus.inTransit => current?.inTransitAt ?? updatedAt,
+        ProductionBoxStatus.completed => current?.inTransitAt,
+      },
+      completedAt: status == ProductionBoxStatus.completed
+          ? current?.completedAt ?? updatedAt
+          : null,
+      syncStatus: SyncStatus.synced,
+      lastSyncedAt: updatedAt,
+      mixLines: current?.mixLines,
+    );
+  }
+
+  WarehouseInboundModel? _receipt(Map<String, dynamic> row) {
+    final updatedAt = _time(row['updated_at']);
+    final expected = _int(row['expected_quantity']);
+    final received = _int(row['received_quantity']);
+    final reason = (row['variance_reason'] as String?)?.trim();
+    if (received != expected && (reason == null || reason.isEmpty)) {
+      return null;
+    }
+    final claimed = row['reject_quantity'] == null
+        ? 0
+        : _int(row['reject_quantity']);
+    final claimReason = (row['reject_reason'] as String?)?.trim();
+    final hasClaim =
+        claimed > 0 &&
+        claimed <= received &&
+        claimReason != null &&
+        claimReason.isNotEmpty;
+    return WarehouseInboundModel(
+      id: row['id'] as String,
+      productionBoxId: row['production_box_id'] as String,
+      expectedQuantity: expected,
+      receivedQuantity: received,
+      varianceReason: received == expected ? null : reason,
+      rejectQuantity: hasClaim ? claimed : 0,
+      rejectReason: hasClaim ? claimReason : null,
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+      syncStatus: SyncStatus.synced,
+      lastSyncedAt: updatedAt,
+    );
+  }
+
+  WorkOrderStatus _orderStatus(
+    Map<String, dynamic> row,
+    WorkOrderModel? current,
+  ) {
+    return switch (row['status']) {
+      'in_progress' => WorkOrderStatus.inProgress,
+      'closed' => WorkOrderStatus.closed,
+      'open' => WorkOrderStatus.open,
+      _ =>
+        row['is_active'] == false
+            ? WorkOrderStatus.closed
+            : current?.status ?? WorkOrderStatus.open,
+    };
+  }
+
+  ProductionBoxStatus _boxStatus(String value) {
+    if (value == ProductionBoxStatus.completed.storageValue) {
+      return ProductionBoxStatus.completed;
+    }
+    return ProductionBoxStatus.inTransit;
+  }
+
+  WorkOrderModel? _orderByCode(String code) {
+    for (final order in _workOrders.getAll()) {
+      if (order.woNumber == code) return order;
+    }
+    return null;
+  }
+
+  PackagingTypeModel? _packagingByName(String name) {
+    for (final type in _packagingTypes.getAll()) {
+      if (type.name == name) return type;
+    }
+    return null;
+  }
+
+  bool _isSealed(ProductionBoxModel box) {
+    return box.currentStatus == ProductionBoxStatus.inTransit ||
+        box.currentStatus == ProductionBoxStatus.completed;
+  }
+
+  bool _isPendingDelete(String table, String id) {
+    final token = '$table|$id';
+    return _pendingDeletes.contains(token) || _storedDeletes().contains(token);
+  }
+
+  Set<String> _storedDeletes() {
+    return _preferences?.getStringList(_deleteKey)?.toSet() ?? const {};
+  }
+
+  Future<void> _rememberDelete(String table, String id) async {
+    final token = '$table|$id';
+    _pendingDeletes.add(token);
+    final stored = _storedDeletes().toList();
+    if (!stored.contains(token)) {
+      await _preferences?.setStringList(_deleteKey, [...stored, token]);
+    }
+  }
+
+  Future<void> _forgetDelete(String table, String id) async {
+    final token = '$table|$id';
+    _pendingDeletes.remove(token);
+    final stored = _storedDeletes().toList()..remove(token);
+    await _preferences?.setStringList(_deleteKey, stored);
+  }
+
+  String _codeFromName(String name) {
+    final slug = name
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    if (slug.isEmpty) return 'PKG';
+    return slug.length > 16 ? slug.substring(0, 16) : slug;
+  }
+
+  int _int(Object? value) {
+    final parsed = _intOrNull(value);
+    if (parsed == null) {
+      throw FormatException('Expected a number, got $value');
+    }
+    return parsed;
+  }
+
+  int? _intOrNull(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  DateTime _time(Object? value) {
+    if (value is DateTime) return value.toUtc();
+    if (value is String) return DateTime.parse(value).toUtc();
+    throw const FormatException('Expected a timestamp');
+  }
+}

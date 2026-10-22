@@ -1,0 +1,26 @@
+abstract final class AppRoutes {
+  static const login = '/login';
+  static const production = '/production';
+  static const productionScan = '/production/scan';
+  static const warehouse = '/warehouse';
+  static const warehouseScan = '/warehouse/scan';
+  static const warehouseReceipt = '/warehouse/receipt';
+  static const warehouseOutbound = '/warehouse/outbound';
+  static const warehouseOutboundScan = '/warehouse/outbound/scan';
+  static const catalog = '/catalog';
+  static const quality = '/quality';
+  static const qualityScan = '/quality/scan';
+  static const unauthorized = '/unauthorized';
+  static const privacy = '/legal/privacy';
+  static const terms = '/legal/terms';
+  static const settings = '/settings';
+  static const settingsAccount = '/settings/account';
+  static const settingsProfile = '/settings/profile';
+  static const settingsLanguage = '/settings/language';
+  static const settingsStorage = '/settings/storage';
+  static const settingsVersion = '/settings/version';
+  static const settingsUpdates = '/settings/updates';
+  static const settingsHelp = '/settings/help';
+  static const settingsContact = '/settings/contact';
+  static const settingsFeedback = '/settings/feedback';
+}

@@ -1,0 +1,1336 @@
+-- Manufex local-first schema.
+-- Paste into the Supabase SQL editor, or apply with the Supabase CLI.
+--
+-- work_orders and packaging_types are admin-managed master data.
+-- production_boxes are written by the floor and pushed when online.
+-- Clients own updated_at (last write wins). The server does not overwrite it.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.work_orders (
+  id uuid primary key default gen_random_uuid(),
+  wo_code text not null,
+  product_name text not null,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  constraint work_orders_wo_code_unique unique (wo_code),
+  constraint work_orders_wo_code_not_blank check (char_length(btrim(wo_code)) > 0),
+  constraint work_orders_product_name_not_blank check (char_length(btrim(product_name)) > 0)
+);
+
+create table if not exists public.packaging_types (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  max_capacity integer not null,
+  updated_at timestamptz not null default now(),
+  constraint packaging_types_name_unique unique (name),
+  constraint packaging_types_name_not_blank check (char_length(btrim(name)) > 0),
+  constraint packaging_types_max_capacity_positive check (max_capacity > 0)
+);
+
+create table if not exists public.production_boxes (
+  id uuid primary key default gen_random_uuid(),
+  unique_code text not null,
+  work_order_code text not null,
+  packaging_name text not null,
+  max_capacity integer not null,
+  current_counter integer not null default 0,
+  box_number integer not null,
+  status text not null,
+  variance_reason text,
+  updated_at timestamptz not null default now(),
+  constraint production_boxes_unique_code_unique unique (unique_code),
+  constraint production_boxes_number_per_order unique (work_order_code, box_number),
+  constraint production_boxes_unique_code_not_blank check (char_length(btrim(unique_code)) > 0),
+  constraint production_boxes_work_order_code_not_blank check (char_length(btrim(work_order_code)) > 0),
+  constraint production_boxes_packaging_name_not_blank check (char_length(btrim(packaging_name)) > 0),
+  constraint production_boxes_max_capacity_positive check (max_capacity > 0),
+  constraint production_boxes_counter_in_range check (
+    current_counter >= 0 and current_counter <= max_capacity
+  ),
+  constraint production_boxes_box_number_positive check (box_number > 0),
+  constraint production_boxes_status_check check (status in ('In-Transit', 'Completed')),
+  constraint production_boxes_variance_reason_not_blank check (
+    variance_reason is null or char_length(btrim(variance_reason)) > 0
+  )
+);
+
+create index if not exists work_orders_updated_at_idx
+  on public.work_orders (updated_at);
+
+create index if not exists work_orders_is_active_idx
+  on public.work_orders (is_active);
+
+create index if not exists packaging_types_updated_at_idx
+  on public.packaging_types (updated_at);
+
+create index if not exists production_boxes_updated_at_idx
+  on public.production_boxes (updated_at);
+
+create index if not exists production_boxes_status_idx
+  on public.production_boxes (status);
+
+comment on table public.work_orders is
+  'Work orders. The app creates and updates them when online.';
+comment on table public.packaging_types is
+  'Packaging capacities. The app creates, updates, and deletes them when online.';
+comment on table public.production_boxes is
+  'Sealed production boxes. Device writes offline and pushes later.';
+comment on column public.production_boxes.status is
+  'In-Transit while the box is on the way to the warehouse. Completed after receipt.';
+comment on column public.production_boxes.variance_reason is
+  'Legacy short-receipt note. New reject claims are stored on warehouse_receipts.';
+
+-- Columns the app writes. Safe to re-run after the original tables exist.
+alter table public.work_orders
+  add column if not exists barcode text not null default '',
+  add column if not exists target_quantity integer not null default 1,
+  add column if not exists status text not null default 'open',
+  add column if not exists packaging_type_id uuid,
+  add column if not exists created_at timestamptz not null default now();
+
+alter table public.work_orders
+  drop constraint if exists work_orders_target_quantity_positive;
+alter table public.work_orders
+  add constraint work_orders_target_quantity_positive check (target_quantity > 0);
+
+alter table public.work_orders
+  drop constraint if exists work_orders_status_check;
+alter table public.work_orders
+  add constraint work_orders_status_check
+  check (status in ('open', 'in_progress', 'closed'));
+
+alter table public.packaging_types
+  add column if not exists code text not null default '',
+  add column if not exists created_at timestamptz not null default now();
+
+create table if not exists public.catalog_products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  barcode text not null,
+  is_registered boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint catalog_products_name_not_blank check (char_length(btrim(name)) > 0),
+  constraint catalog_products_barcode_not_blank check (char_length(btrim(barcode)) > 0),
+  constraint catalog_products_barcode_unique unique (barcode)
+);
+
+create index if not exists catalog_products_updated_at_idx
+  on public.catalog_products (updated_at);
+
+comment on table public.catalog_products is
+  'Products the scanner may count. The admin app creates and updates these rows.';
+
+create table if not exists public.warehouse_receipts (
+  id uuid primary key,
+  production_box_id uuid not null,
+  expected_quantity integer not null,
+  received_quantity integer not null,
+  variance_reason text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint warehouse_receipts_expected_non_negative check (expected_quantity >= 0),
+  constraint warehouse_receipts_received_non_negative check (received_quantity >= 0),
+  constraint warehouse_receipts_variance_reason_not_blank check (
+    variance_reason is null or char_length(btrim(variance_reason)) > 0
+  )
+);
+
+create index if not exists warehouse_receipts_updated_at_idx
+  on public.warehouse_receipts (updated_at);
+
+create index if not exists warehouse_receipts_box_idx
+  on public.warehouse_receipts (production_box_id);
+
+comment on table public.warehouse_receipts is
+  'Warehouse counts for a sealed box. The device writes offline and pushes later.';
+
+alter table public.warehouse_receipts
+  add column if not exists reject_quantity integer not null default 0,
+  add column if not exists reject_reason text;
+
+alter table public.warehouse_receipts
+  drop constraint if exists warehouse_receipts_reject_quantity_non_negative;
+alter table public.warehouse_receipts
+  add constraint warehouse_receipts_reject_quantity_non_negative
+  check (reject_quantity >= 0);
+
+alter table public.warehouse_receipts
+  drop constraint if exists warehouse_receipts_reject_within_received;
+alter table public.warehouse_receipts
+  add constraint warehouse_receipts_reject_within_received
+  check (reject_quantity <= received_quantity);
+
+alter table public.warehouse_receipts
+  drop constraint if exists warehouse_receipts_reject_reason_not_blank;
+alter table public.warehouse_receipts
+  add constraint warehouse_receipts_reject_reason_not_blank
+  check (reject_reason is null or char_length(btrim(reject_reason)) > 0);
+
+alter table public.warehouse_receipts
+  drop constraint if exists warehouse_receipts_reject_reason_when_claimed;
+alter table public.warehouse_receipts
+  add constraint warehouse_receipts_reject_reason_when_claimed
+  check (
+    (reject_quantity = 0 and reject_reason is null)
+    or (reject_quantity > 0 and reject_reason is not null)
+  );
+
+comment on column public.warehouse_receipts.reject_quantity is
+  'Units claimed as reject by quality control after the warehouse receipt.';
+comment on column public.warehouse_receipts.reject_reason is
+  'Required when quality control claims a reject quantity.';
+
+-- The Flutter app uses the publishable anon key.
+-- When the device is online it may create, read, update, and delete these rows.
+-- Open production boxes stay on the device until they are sealed.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.work_orders to anon, authenticated;
+grant select, insert, update, delete on table public.packaging_types to anon, authenticated;
+grant select, insert, update, delete on table public.production_boxes to anon, authenticated;
+grant select, insert, update, delete on table public.catalog_products to anon, authenticated;
+grant select, insert, update, delete on table public.warehouse_receipts to anon, authenticated;
+
+alter table public.work_orders enable row level security;
+alter table public.packaging_types enable row level security;
+alter table public.production_boxes enable row level security;
+
+drop policy if exists work_orders_select_floor on public.work_orders;
+create policy work_orders_select_floor
+  on public.work_orders
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists packaging_types_select_floor on public.packaging_types;
+create policy packaging_types_select_floor
+  on public.packaging_types
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists production_boxes_select_floor on public.production_boxes;
+create policy production_boxes_select_floor
+  on public.production_boxes
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists production_boxes_insert_floor on public.production_boxes;
+create policy production_boxes_insert_floor
+  on public.production_boxes
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists production_boxes_update_floor on public.production_boxes;
+create policy production_boxes_update_floor
+  on public.production_boxes
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists work_orders_insert_floor on public.work_orders;
+create policy work_orders_insert_floor
+  on public.work_orders
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists work_orders_update_floor on public.work_orders;
+create policy work_orders_update_floor
+  on public.work_orders
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists work_orders_delete_floor on public.work_orders;
+create policy work_orders_delete_floor
+  on public.work_orders
+  for delete
+  to anon, authenticated
+  using (true);
+
+drop policy if exists packaging_types_insert_floor on public.packaging_types;
+create policy packaging_types_insert_floor
+  on public.packaging_types
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists packaging_types_update_floor on public.packaging_types;
+create policy packaging_types_update_floor
+  on public.packaging_types
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists packaging_types_delete_floor on public.packaging_types;
+create policy packaging_types_delete_floor
+  on public.packaging_types
+  for delete
+  to anon, authenticated
+  using (true);
+
+drop policy if exists production_boxes_delete_floor on public.production_boxes;
+create policy production_boxes_delete_floor
+  on public.production_boxes
+  for delete
+  to anon, authenticated
+  using (true);
+
+alter table public.catalog_products enable row level security;
+
+drop policy if exists catalog_products_select_floor on public.catalog_products;
+create policy catalog_products_select_floor
+  on public.catalog_products
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists catalog_products_insert_floor on public.catalog_products;
+create policy catalog_products_insert_floor
+  on public.catalog_products
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists catalog_products_update_floor on public.catalog_products;
+create policy catalog_products_update_floor
+  on public.catalog_products
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists catalog_products_delete_floor on public.catalog_products;
+create policy catalog_products_delete_floor
+  on public.catalog_products
+  for delete
+  to anon, authenticated
+  using (true);
+
+alter table public.warehouse_receipts enable row level security;
+
+drop policy if exists warehouse_receipts_select_floor on public.warehouse_receipts;
+create policy warehouse_receipts_select_floor
+  on public.warehouse_receipts
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists warehouse_receipts_insert_floor on public.warehouse_receipts;
+create policy warehouse_receipts_insert_floor
+  on public.warehouse_receipts
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists warehouse_receipts_update_floor on public.warehouse_receipts;
+create policy warehouse_receipts_update_floor
+  on public.warehouse_receipts
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists warehouse_receipts_delete_floor on public.warehouse_receipts;
+create policy warehouse_receipts_delete_floor
+  on public.warehouse_receipts
+  for delete
+  to anon, authenticated
+  using (true);
+
+create table if not exists public.reject_scans (
+  id uuid primary key,
+  barcode text not null,
+  work_order_id uuid not null,
+  product_name text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint reject_scans_barcode_not_blank check (char_length(btrim(barcode)) > 0),
+  constraint reject_scans_product_name_not_blank check (char_length(btrim(product_name)) > 0)
+);
+
+create index if not exists reject_scans_updated_at_idx
+  on public.reject_scans (updated_at);
+
+comment on table public.reject_scans is
+  'One row per rejected unit scanned by quality control.';
+
+create table if not exists public.warehouse_invoices (
+  id uuid primary key,
+  number text not null,
+  buyer_name text not null,
+  product_name text not null,
+  quantity integer not null,
+  box_ids text not null,
+  created_at timestamptz not null default now(),
+  constraint warehouse_invoices_number_unique unique (number),
+  constraint warehouse_invoices_quantity_positive check (quantity > 0)
+);
+
+create table if not exists public.warehouse_returns (
+  id uuid primary key,
+  buyer_name text not null,
+  product_name text not null,
+  quantity integer not null,
+  created_at timestamptz not null default now(),
+  constraint warehouse_returns_quantity_positive check (quantity > 0)
+);
+
+comment on table public.warehouse_invoices is
+  'Created when scanned outbound boxes match a buyer demand.';
+comment on table public.warehouse_returns is
+  'Manual quantity of goods returned by a buyer.';
+
+grant select, insert, update, delete on table public.warehouse_invoices to anon, authenticated;
+grant select, insert, update, delete on table public.warehouse_returns to anon, authenticated;
+
+grant select, insert, update, delete on table public.reject_scans to anon, authenticated;
+
+alter table public.reject_scans enable row level security;
+
+drop policy if exists reject_scans_select_floor on public.reject_scans;
+create policy reject_scans_select_floor
+  on public.reject_scans
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists reject_scans_insert_floor on public.reject_scans;
+create policy reject_scans_insert_floor
+  on public.reject_scans
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists reject_scans_update_floor on public.reject_scans;
+create policy reject_scans_update_floor
+  on public.reject_scans
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists reject_scans_delete_floor on public.reject_scans;
+create policy reject_scans_delete_floor
+  on public.reject_scans
+  for delete
+  to anon, authenticated
+  using (true);
+
+alter table public.warehouse_invoices enable row level security;
+alter table public.warehouse_returns enable row level security;
+
+drop policy if exists warehouse_invoices_all_floor on public.warehouse_invoices;
+create policy warehouse_invoices_all_floor
+  on public.warehouse_invoices
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists warehouse_returns_all_floor on public.warehouse_returns;
+create policy warehouse_returns_all_floor
+  on public.warehouse_returns
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- Anti-bloat rule.
+-- Every update leaves a dead row version. A lower autovacuum threshold reclaims
+-- those versions before the table grows, and fillfactor leaves room on the page
+-- so the next update does not split it.
+alter table public.work_orders set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.packaging_types set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.production_boxes set (
+  fillfactor = 80,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.catalog_products set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.warehouse_receipts set (
+  fillfactor = 80,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.reject_scans set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.warehouse_invoices set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+alter table public.warehouse_returns set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);
+
+-- One row, so the check log cannot bloat the database it is watching.
+create table if not exists public.database_bloat_status (
+  id smallint primary key default 1,
+  checked_at timestamptz not null default now(),
+  bloated boolean not null default false,
+  report jsonb not null default '{}'::jsonb,
+  constraint database_bloat_status_singleton check (id = 1)
+);
+
+insert into public.database_bloat_status (id)
+values (1)
+on conflict (id) do nothing;
+
+alter table public.database_bloat_status enable row level security;
+revoke all on table public.database_bloat_status from anon, authenticated;
+
+-- Checks dead row versions. A table is bloated when at least 1000 dead
+-- versions remain and they are at least 20% of the live rows, or when 5000
+-- dead versions have piled up. Bloated tables are analyzed so the planner and
+-- autovacuum see the current shape. VACUUM itself stays with autovacuum,
+-- because this function runs inside the RPC transaction.
+create or replace function public.bersihkan_database_bloat()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  watched constant text[] := array[
+    'work_orders',
+    'packaging_types',
+    'production_boxes',
+    'catalog_products',
+    'warehouse_receipts',
+    'reject_scans',
+    'warehouse_invoices',
+    'warehouse_returns'
+  ];
+  rec record;
+  tables jsonb := '[]'::jsonb;
+  any_bloated boolean := false;
+  is_bloated boolean;
+  did_analyze boolean;
+begin
+  for rec in
+    select relname, n_live_tup, n_dead_tup
+    from pg_stat_user_tables
+    where schemaname = 'public'
+      and relname = any (watched)
+    order by relname
+  loop
+    is_bloated :=
+      (rec.n_dead_tup >= 1000 and rec.n_dead_tup::numeric >= rec.n_live_tup * 0.2)
+      or rec.n_dead_tup >= 5000;
+    did_analyze := false;
+    if is_bloated then
+      any_bloated := true;
+      execute format('analyze %I.%I', 'public', rec.relname);
+      did_analyze := true;
+    end if;
+    tables := tables || jsonb_build_array(
+      jsonb_build_object(
+        'name', rec.relname,
+        'live', rec.n_live_tup,
+        'dead', rec.n_dead_tup,
+        'bloated', is_bloated,
+        'analyzed', did_analyze
+      )
+    );
+  end loop;
+
+  update public.database_bloat_status
+  set
+    checked_at = now(),
+    bloated = any_bloated,
+    report = jsonb_build_object(
+      'checked_at', now(),
+      'bloated', any_bloated,
+      'tables', tables
+    )
+  where id = 1;
+
+  return jsonb_build_object(
+    'checked_at', now(),
+    'bloated', any_bloated,
+    'tables', tables
+  );
+end;
+$$;
+
+revoke all on function public.bersihkan_database_bloat() from public;
+grant execute on function public.bersihkan_database_bloat() to anon, authenticated;
+
+comment on function public.bersihkan_database_bloat() is
+  'Checks watched tables for dead-row bloat and analyzes any table that is bloated.';
+
+-- Commercial catalog. The floor scanner does not read these tables.
+-- A transaction quota is enforced by the billing portal, never mid-scan.
+create table if not exists public.pricing_plans (
+  id varchar primary key,
+  name varchar not null,
+  description text not null,
+  price_monthly numeric(14, 2),
+  price_yearly numeric(14, 2),
+  max_transactions_per_day integer,
+  max_employees integer,
+  features text[] not null default '{}',
+  constraint pricing_plans_id_not_blank check (char_length(btrim(id)) > 0),
+  constraint pricing_plans_name_not_blank check (char_length(btrim(name)) > 0),
+  constraint pricing_plans_price_monthly_non_negative check (
+    price_monthly is null or price_monthly >= 0
+  ),
+  constraint pricing_plans_price_yearly_non_negative check (
+    price_yearly is null or price_yearly >= 0
+  ),
+  constraint pricing_plans_daily_cap_positive check (
+    max_transactions_per_day is null or max_transactions_per_day > 0
+  ),
+  constraint pricing_plans_employees_positive check (
+    max_employees is null or max_employees > 0
+  )
+);
+
+comment on table public.pricing_plans is
+  'Sellable plans. Null prices mean a custom quote. Null daily cap means unlimited.';
+comment on column public.pricing_plans.price_yearly is
+  'List price for twelve months before the 20% yearly discount applied by the app.';
+comment on column public.pricing_plans.max_transactions_per_day is
+  'Commercial daily cap. Null is unlimited. The scanner does not consult this value.';
+comment on column public.pricing_plans.max_employees is
+  'How many employees the subscription portal may register. Null is unlimited.';
+
+alter table public.pricing_plans
+  add column if not exists max_employees integer;
+
+alter table public.pricing_plans
+  drop constraint if exists pricing_plans_employees_positive;
+alter table public.pricing_plans
+  add constraint pricing_plans_employees_positive
+  check (max_employees is null or max_employees > 0);
+
+insert into public.pricing_plans (
+  id,
+  name,
+  description,
+  price_monthly,
+  price_yearly,
+  max_transactions_per_day,
+  max_employees,
+  features
+)
+values
+  (
+    'starter',
+    'Starter',
+    'Untuk satu pabrik yang baru mulai menghitung produksi.',
+    0,
+    0,
+    100,
+    5,
+    array[
+      'Hingga 100 transaksi per hari',
+      'Hingga 5 karyawan',
+      'Modul produksi, mutu, dan gudang',
+      'Satu pabrik'
+    ]
+  ),
+  (
+    'pro',
+    'Pro',
+    'Untuk pabrik yang sudah berjalan dan butuh kuota harian lebih besar.',
+    490000,
+    5880000,
+    2500,
+    40,
+    array[
+      'Hingga 2500 transaksi per hari',
+      'Hingga 40 karyawan',
+      'Semua yang ada di Starter',
+      'Laporan harian',
+      'Dukungan prioritas'
+    ]
+  ),
+  (
+    'enterprise',
+    'Enterprise',
+    'Untuk beberapa pabrik. Harga mengikuti perjanjian.',
+    null,
+    null,
+    null,
+    null,
+    array[
+      'Transaksi tanpa batas harian',
+      'Karyawan tanpa batas',
+      'Beberapa pabrik',
+      'Harga sesuai perjanjian',
+      'Dukungan khusus'
+    ]
+  )
+on conflict (id) do update
+set
+  name = excluded.name,
+  description = excluded.description,
+  price_monthly = excluded.price_monthly,
+  price_yearly = excluded.price_yearly,
+  max_transactions_per_day = excluded.max_transactions_per_day,
+  max_employees = excluded.max_employees,
+  features = excluded.features;
+
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  account_id text not null,
+  plan_id varchar not null references public.pricing_plans (id),
+  billing_cycle text not null,
+  status text not null default 'active',
+  period_start timestamptz not null,
+  period_end timestamptz not null,
+  daily_quota_remaining integer,
+  quota_day date not null default (now() at time zone 'utc')::date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint subscriptions_account_unique unique (account_id),
+  constraint subscriptions_account_not_blank check (char_length(btrim(account_id)) > 0),
+  constraint subscriptions_billing_cycle_check check (billing_cycle in ('monthly', 'yearly')),
+  constraint subscriptions_status_check check (status in ('active', 'past_due', 'canceled')),
+  constraint subscriptions_period_order check (period_end > period_start),
+  constraint subscriptions_quota_non_negative check (
+    daily_quota_remaining is null or daily_quota_remaining >= 0
+  )
+);
+
+create index if not exists subscriptions_plan_idx
+  on public.subscriptions (plan_id);
+
+comment on table public.subscriptions is
+  'One commercial subscription per issued account. Written by the billing service role after payment, not by the floor scanner.';
+comment on column public.subscriptions.daily_quota_remaining is
+  'Transactions still allowed today. Null means the plan has no daily cap.';
+
+create table if not exists public.billing_quotes (
+  id uuid primary key default gen_random_uuid(),
+  quote_number text not null,
+  account_id text not null,
+  plan_id varchar not null references public.pricing_plans (id),
+  billing_cycle text not null,
+  currency text not null default 'IDR',
+  amount numeric(14, 2),
+  lines jsonb not null default '[]'::jsonb,
+  contact_sales boolean not null default false,
+  issued_at timestamptz not null default now(),
+  constraint billing_quotes_number_unique unique (quote_number),
+  constraint billing_quotes_cycle_check check (billing_cycle in ('monthly', 'yearly')),
+  constraint billing_quotes_amount_non_negative check (amount is null or amount >= 0)
+);
+
+comment on table public.billing_quotes is
+  'Quotation prepared before a payment gateway charge or a printed offer. Not a tax invoice.';
+
+create or replace function public.subscriptions_apply_plan_quota()
+returns trigger
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+declare
+  cap integer;
+begin
+  select max_transactions_per_day
+  into cap
+  from public.pricing_plans
+  where id = new.plan_id;
+
+  if tg_op = 'INSERT'
+     or new.plan_id is distinct from old.plan_id
+     or new.quota_day is distinct from (now() at time zone 'utc')::date
+     or new.daily_quota_remaining is null then
+    new.quota_day := (now() at time zone 'utc')::date;
+    new.daily_quota_remaining := cap;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists subscriptions_apply_plan_quota on public.subscriptions;
+create trigger subscriptions_apply_plan_quota
+  before insert or update of plan_id, quota_day, daily_quota_remaining
+  on public.subscriptions
+  for each row
+  execute function public.subscriptions_apply_plan_quota();
+
+alter table public.pricing_plans enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.billing_quotes enable row level security;
+
+grant select on table public.pricing_plans to anon, authenticated;
+revoke insert, update, delete on table public.pricing_plans from anon, authenticated;
+revoke all on table public.subscriptions from anon, authenticated;
+revoke all on table public.billing_quotes from anon, authenticated;
+
+drop policy if exists pricing_plans_public_read on public.pricing_plans;
+create policy pricing_plans_public_read
+  on public.pricing_plans
+  for select
+  to anon, authenticated
+  using (true);
+
+-- Subscription portal. The floor app does not read or write these rows.
+create table if not exists public.subscription_accounts (
+  id uuid primary key default gen_random_uuid(),
+  auth_user_id uuid not null,
+  email text not null,
+  created_at timestamptz not null default now(),
+  constraint subscription_accounts_auth_unique unique (auth_user_id),
+  constraint subscription_accounts_email_not_blank check (char_length(btrim(email)) > 0)
+);
+
+comment on table public.subscription_accounts is
+  'One portal account per Supabase Auth user. Created after Google sign-in.';
+
+alter table public.subscription_accounts
+  add column if not exists display_name text,
+  add column if not exists avatar_url text,
+  add column if not exists email_code_sent_at timestamptz,
+  add column if not exists email_verified_at timestamptz,
+  add column if not exists legal_name text,
+  add column if not exists entity_type text,
+  add column if not exists npwp text,
+  add column if not exists nib text,
+  add column if not exists address text,
+  add column if not exists city text,
+  add column if not exists province text,
+  add column if not exists postal_code text,
+  add column if not exists company_phone text,
+  add column if not exists billing_email text,
+  add column if not exists contact_name text,
+  add column if not exists contact_title text,
+  add column if not exists contact_phone text,
+  add column if not exists npwp_hint text,
+  add column if not exists nib_hint text,
+  add column if not exists company_phone_hint text,
+  add column if not exists contact_phone_hint text,
+  add column if not exists account_number_hint text,
+  add column if not exists payment_method text,
+  add column if not exists bank_name text,
+  add column if not exists account_holder text,
+  add column if not exists account_number text,
+  add column if not exists card_brand text,
+  add column if not exists card_last_four text,
+  add column if not exists cardholder_name text,
+  add column if not exists invoice_term_days integer;
+
+comment on column public.subscription_accounts.email_verified_at is
+  'Set after the Google account holder confirms the email code. Google sign-in alone does not set it.';
+comment on column public.subscription_accounts.card_last_four is
+  'Last four digits only. The full card number and CVV are never stored.';
+comment on column public.subscription_accounts.npwp is
+  'Sealed tax id. The portal can read npwp_hint only.';
+comment on column public.subscription_accounts.account_number is
+  'Sealed bank account. The portal can read account_number_hint only.';
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_entity_type_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_entity_type_check
+  check (
+    entity_type is null
+    or entity_type in ('pt', 'cv', 'firma', 'ud', 'yayasan', 'koperasi', 'perorangan')
+  );
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_npwp_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_npwp_check
+  check (npwp is null or npwp ~ '^[0-9]{15,16}$' or npwp ~ '^s1:');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_nib_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_nib_check
+  check (nib is null or nib ~ '^[0-9]{13}$' or nib ~ '^s1:');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_npwp_hint_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_npwp_hint_check
+  check (npwp_hint is null or npwp_hint ~ '^[0-9]{4}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_nib_hint_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_nib_hint_check
+  check (nib_hint is null or nib_hint ~ '^[0-9]{4}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_postal_code_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_postal_code_check
+  check (postal_code is null or postal_code ~ '^[0-9]{5}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_company_phone_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_company_phone_check
+  check (company_phone is null or company_phone ~ '^[0-9]{8,16}$' or company_phone ~ '^s1:');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_contact_phone_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_contact_phone_check
+  check (contact_phone is null or contact_phone ~ '^[0-9]{8,16}$' or contact_phone ~ '^s1:');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_company_phone_hint_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_company_phone_hint_check
+  check (company_phone_hint is null or company_phone_hint ~ '^[0-9]{4}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_contact_phone_hint_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_contact_phone_hint_check
+  check (contact_phone_hint is null or contact_phone_hint ~ '^[0-9]{4}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_account_number_hint_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_account_number_hint_check
+  check (account_number_hint is null or account_number_hint ~ '^[0-9]{4}$');
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_billing_email_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_billing_email_check
+  check (
+    billing_email is null
+    or billing_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+  );
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_payment_shape_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_payment_shape_check
+  check (
+    payment_method is null
+    or (
+      payment_method = 'bank_transfer'
+      and char_length(btrim(bank_name)) > 0
+      and char_length(btrim(account_holder)) > 0
+      and (account_number ~ '^s1:' or account_number ~ '^[0-9]{6,20}$')
+      and card_brand is null
+      and card_last_four is null
+      and cardholder_name is null
+      and invoice_term_days is null
+    )
+    or (
+      payment_method = 'card'
+      and card_brand in ('visa', 'mastercard', 'jcb')
+      and char_length(btrim(cardholder_name)) > 0
+      and card_last_four ~ '^[0-9]{4}$'
+      and bank_name is null
+      and account_holder is null
+      and account_number is null
+      and invoice_term_days is null
+    )
+    or (
+      payment_method = 'invoice'
+      and invoice_term_days in (14, 30)
+      and bank_name is null
+      and account_holder is null
+      and account_number is null
+      and card_brand is null
+      and card_last_four is null
+      and cardholder_name is null
+    )
+  );
+
+create table if not exists public.employees (
+  id uuid primary key default gen_random_uuid(),
+  subscription_account_id uuid not null references public.subscription_accounts (id),
+  employee_number text not null,
+  name text not null,
+  role text not null,
+  email text not null,
+  phone text not null,
+  app_link_sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint employees_number_per_account unique (subscription_account_id, employee_number),
+  constraint employees_email_per_account unique (subscription_account_id, email),
+  constraint employees_number_not_blank check (char_length(btrim(employee_number)) > 0),
+  constraint employees_name_not_blank check (char_length(btrim(name)) > 0),
+  constraint employees_email_not_blank check (char_length(btrim(email)) > 0),
+  constraint employees_phone_not_blank check (char_length(btrim(phone)) > 0),
+  constraint employees_role_check check (
+    role in ('operator', 'warehouse_staff', 'quality_control', 'admin')
+  )
+);
+
+create index if not exists employees_account_idx
+  on public.employees (subscription_account_id);
+
+comment on table public.employees is
+  'Employees a subscriber registers. The app download link is emailed after insert.';
+
+create or replace function public.employees_enforce_plan_limit()
+returns trigger
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+declare
+  cap integer;
+  current_count integer;
+begin
+  select pricing_plans.max_employees
+  into cap
+  from public.subscriptions
+  join public.pricing_plans on pricing_plans.id = subscriptions.plan_id
+  where subscriptions.account_id = new.subscription_account_id::text
+    and subscriptions.status = 'active';
+
+  if not found then
+    raise exception 'subscription_required';
+  end if;
+
+  if cap is null then
+    return new;
+  end if;
+
+  select count(*)
+  into current_count
+  from public.employees
+  where subscription_account_id = new.subscription_account_id;
+
+  if tg_op = 'UPDATE' and old.subscription_account_id = new.subscription_account_id then
+    current_count := current_count - 1;
+  end if;
+
+  if current_count >= cap then
+    raise exception 'employee_limit';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists employees_enforce_plan_limit on public.employees;
+create trigger employees_enforce_plan_limit
+  before insert or update of subscription_account_id
+  on public.employees
+  for each row
+  execute function public.employees_enforce_plan_limit();
+
+alter table public.subscription_accounts enable row level security;
+alter table public.employees enable row level security;
+
+revoke all on table public.subscription_accounts from anon;
+revoke all on table public.employees from anon;
+grant select, insert, update on table public.subscription_accounts to authenticated;
+grant select, insert, update on table public.subscriptions to authenticated;
+grant select, insert on table public.employees to authenticated;
+grant update (app_link_sent_at) on table public.employees to authenticated;
+
+revoke select (
+  npwp,
+  nib,
+  company_phone,
+  contact_phone,
+  account_number
+) on table public.subscription_accounts from anon, authenticated;
+
+-- Sensitive values are sealed in the database. The key lives in the database
+-- setting app.field_key and is never stored in the app or this file.
+-- Install it once, outside git:
+--   alter database postgres set app.field_key = '<at least 32 random characters>';
+create schema if not exists private;
+revoke all on schema private from public;
+revoke all on schema private from anon, authenticated;
+
+create or replace function private.pgp_encrypt(plain text, secret text)
+returns bytea
+language plpgsql
+security definer
+set search_path = public, extensions, pg_catalog
+as $$
+begin
+  return pgp_sym_encrypt(plain, secret, 'cipher-algo=aes256');
+end;
+$$;
+
+create or replace function private.seal(plain text)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  secret text := current_setting('app.field_key', true);
+begin
+  if secret is null or length(secret) < 32 then
+    raise exception 'field_key_missing';
+  end if;
+  return 's1:' || encode(private.pgp_encrypt(plain, secret), 'base64');
+end;
+$$;
+
+create or replace function private.seal_field(
+  raw text,
+  previous text,
+  previous_hint text,
+  digit_pattern text,
+  is_update boolean,
+  error_code text
+) returns table (stored text, hint text)
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if raw is null then
+    stored := null;
+    hint := null;
+    return next;
+    return;
+  end if;
+  if is_update
+     and raw is not distinct from previous
+     and (previous is null or previous ~ '^s1:') then
+    stored := previous;
+    hint := previous_hint;
+    return next;
+    return;
+  end if;
+  if raw ~ '^s1:' then
+    if is_update then
+      stored := previous;
+      hint := previous_hint;
+      return next;
+      return;
+    end if;
+    raise exception '%', error_code;
+  end if;
+  if raw !~ digit_pattern then
+    raise exception '%', error_code;
+  end if;
+  hint := right(raw, 4);
+  stored := private.seal(raw);
+  return next;
+end;
+$$;
+
+revoke all on function private.pgp_encrypt(text, text) from public, anon, authenticated;
+revoke all on function private.seal(text) from public, anon, authenticated;
+revoke all on function private.seal_field(text, text, text, text, boolean, text) from public, anon, authenticated;
+
+create or replace function private.seal_subscription_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  sealed record;
+  updating boolean := tg_op = 'UPDATE';
+begin
+  select * into sealed from private.seal_field(
+    new.npwp,
+    case when updating then old.npwp else null end,
+    case when updating then old.npwp_hint else null end,
+    '^[0-9]{15,16}$',
+    updating,
+    'invalid_npwp'
+  );
+  new.npwp := sealed.stored;
+  new.npwp_hint := sealed.hint;
+
+  select * into sealed from private.seal_field(
+    new.nib,
+    case when updating then old.nib else null end,
+    case when updating then old.nib_hint else null end,
+    '^[0-9]{13}$',
+    updating,
+    'invalid_nib'
+  );
+  new.nib := sealed.stored;
+  new.nib_hint := sealed.hint;
+
+  select * into sealed from private.seal_field(
+    new.company_phone,
+    case when updating then old.company_phone else null end,
+    case when updating then old.company_phone_hint else null end,
+    '^[0-9]{8,16}$',
+    updating,
+    'invalid_phone'
+  );
+  new.company_phone := sealed.stored;
+  new.company_phone_hint := sealed.hint;
+
+  select * into sealed from private.seal_field(
+    new.contact_phone,
+    case when updating then old.contact_phone else null end,
+    case when updating then old.contact_phone_hint else null end,
+    '^[0-9]{8,16}$',
+    updating,
+    'invalid_phone'
+  );
+  new.contact_phone := sealed.stored;
+  new.contact_phone_hint := sealed.hint;
+
+  select * into sealed from private.seal_field(
+    new.account_number,
+    case when updating then old.account_number else null end,
+    case when updating then old.account_number_hint else null end,
+    '^[0-9]{6,20}$',
+    updating,
+    'invalid_account_number'
+  );
+  new.account_number := sealed.stored;
+  new.account_number_hint := sealed.hint;
+  return new;
+end;
+$$;
+
+revoke all on function private.seal_subscription_account() from public, anon, authenticated;
+grant usage on schema private to authenticated;
+grant execute on function private.seal_subscription_account() to authenticated;
+
+drop trigger if exists seal_subscription_account on public.subscription_accounts;
+create trigger seal_subscription_account
+  before insert or update
+  on public.subscription_accounts
+  for each row
+  execute function private.seal_subscription_account();
+
+drop policy if exists subscription_accounts_own on public.subscription_accounts;
+create policy subscription_accounts_own
+  on public.subscription_accounts
+  for all
+  to authenticated
+  using (auth_user_id = auth.uid())
+  with check (auth_user_id = auth.uid());
+
+drop policy if exists subscriptions_own on public.subscriptions;
+create policy subscriptions_own
+  on public.subscriptions
+  for select
+  to authenticated
+  using (
+    account_id in (
+      select id::text
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists subscriptions_own_insert on public.subscriptions;
+create policy subscriptions_own_insert
+  on public.subscriptions
+  for insert
+  to authenticated
+  with check (
+    account_id in (
+      select id::text
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists subscriptions_own_update on public.subscriptions;
+create policy subscriptions_own_update
+  on public.subscriptions
+  for update
+  to authenticated
+  using (
+    account_id in (
+      select id::text
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  )
+  with check (
+    account_id in (
+      select id::text
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists employees_own on public.employees;
+create policy employees_own
+  on public.employees
+  for select
+  to authenticated
+  using (
+    subscription_account_id in (
+      select id
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists employees_own_insert on public.employees;
+create policy employees_own_insert
+  on public.employees
+  for insert
+  to authenticated
+  with check (
+    subscription_account_id in (
+      select id
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
+
+drop policy if exists employees_own_update on public.employees;
+create policy employees_own_update
+  on public.employees
+  for update
+  to authenticated
+  using (
+    subscription_account_id in (
+      select id
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  )
+  with check (
+    subscription_account_id in (
+      select id
+      from public.subscription_accounts
+      where auth_user_id = auth.uid()
+    )
+  );
