@@ -114,6 +114,14 @@ void main() {
     expect(line.quantity, 18);
     expect(line.completed, 18);
     expect(line.rejected, 3);
+    expect(line.boxNumbers, ['done', 'short']);
+    final contents = reports.boxContents();
+    expect(contents.map((entry) => entry.boxNumber), ['done', 'short']);
+    expect(
+      contents.every((entry) => entry.productName == 'Dus Karton'),
+      isTrue,
+    );
+    expect(contents.map((entry) => entry.quantity), [10, 8]);
     expect(report.completed, 18);
     expect(report.rejected, 3);
     expect(report.overall, 21);

@@ -7,6 +7,7 @@ import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/production/data/services/label_template_store.dart';
 import 'package:manufex/features/production/domain/entities/label_template.dart';
+import 'package:manufex/features/production/presentation/widgets/label_preview.dart';
 
 /// Admin editor for the thermal label heading and which lines are printed.
 class AdminLabelTemplatePanel extends StatefulWidget {
@@ -50,25 +51,26 @@ class _AdminLabelTemplatePanelState extends State<AdminLabelTemplatePanel> {
     super.dispose();
   }
 
+  LabelTemplate get _draft {
+    return LabelTemplate(
+      title: _title.text.trim(),
+      subtitle: _subtitle.text.trim(),
+      showWorkOrder: _showWorkOrder,
+      showBoxNumber: _showBoxNumber,
+      showQuantity: _showQuantity,
+      showDetail: _showDetail,
+      showQr: _showQr,
+      showPayload: _showPayload,
+    );
+  }
+
   Future<void> _save() async {
     final text = AppStrings.of(context);
-    final title = _title.text.trim();
-    if (title.isEmpty) {
+    if (_title.text.trim().isEmpty) {
       setState(() => _error = text.templateTitleRequired);
       return;
     }
-    await _store.save(
-      LabelTemplate(
-        title: title,
-        subtitle: _subtitle.text.trim(),
-        showWorkOrder: _showWorkOrder,
-        showBoxNumber: _showBoxNumber,
-        showQuantity: _showQuantity,
-        showDetail: _showDetail,
-        showQr: _showQr,
-        showPayload: _showPayload,
-      ),
-    );
+    await _store.save(_draft);
     unawaited(sl<SupabaseCrudSync>().sync());
     if (!mounted) return;
     setState(() => _error = null);
@@ -83,6 +85,16 @@ class _AdminLabelTemplatePanelState extends State<AdminLabelTemplatePanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
+          text.labelPreview,
+          style: const TextStyle(
+            color: AppColors.text,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        LabelPreview(template: _draft),
+        const SizedBox(height: 16),
+        Text(
           text.labelTemplateHint,
           style: const TextStyle(color: AppColors.textMuted),
         ),
@@ -91,46 +103,56 @@ class _AdminLabelTemplatePanelState extends State<AdminLabelTemplatePanel> {
           controller: _title,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(labelText: text.labelTitle),
-          onChanged: (_) {
-            if (_error != null) setState(() => _error = null);
-          },
+          onChanged: (_) => setState(() => _error = null),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _subtitle,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(labelText: text.labelSubtitle),
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
-        _Toggle(
-          label: text.showWorkOrder,
-          value: _showWorkOrder,
-          onChanged: (value) => setState(() => _showWorkOrder = value),
-        ),
-        _Toggle(
-          label: text.showBoxNumber,
-          value: _showBoxNumber,
-          onChanged: (value) => setState(() => _showBoxNumber = value),
-        ),
-        _Toggle(
-          label: text.showQuantity,
-          value: _showQuantity,
-          onChanged: (value) => setState(() => _showQuantity = value),
-        ),
-        _Toggle(
-          label: text.showDetail,
-          value: _showDetail,
-          onChanged: (value) => setState(() => _showDetail = value),
-        ),
-        _Toggle(
-          label: text.showQr,
-          value: _showQr,
-          onChanged: (value) => setState(() => _showQr = value),
-        ),
-        _Toggle(
-          label: text.showPayload,
-          value: _showPayload,
-          onChanged: (value) => setState(() => _showPayload = value),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              _Toggle(
+                label: text.showWorkOrder,
+                value: _showWorkOrder,
+                onChanged: (value) => setState(() => _showWorkOrder = value),
+              ),
+              _Toggle(
+                label: text.showBoxNumber,
+                value: _showBoxNumber,
+                onChanged: (value) => setState(() => _showBoxNumber = value),
+              ),
+              _Toggle(
+                label: text.showQuantity,
+                value: _showQuantity,
+                onChanged: (value) => setState(() => _showQuantity = value),
+              ),
+              _Toggle(
+                label: text.showDetail,
+                value: _showDetail,
+                onChanged: (value) => setState(() => _showDetail = value),
+              ),
+              _Toggle(
+                label: text.showQr,
+                value: _showQr,
+                onChanged: (value) => setState(() => _showQr = value),
+              ),
+              _Toggle(
+                label: text.showPayload,
+                value: _showPayload,
+                onChanged: (value) => setState(() => _showPayload = value),
+              ),
+            ],
+          ),
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
@@ -161,7 +183,8 @@ class _Toggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      visualDensity: VisualDensity.compact,
       title: Text(label),
       value: value,
       onChanged: onChanged,

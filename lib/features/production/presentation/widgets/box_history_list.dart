@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
+import 'package:manufex/app/theme/product_box_chip.dart';
 import 'package:manufex/features/production/domain/entities/production_box.dart';
 import 'package:manufex/features/production/domain/entities/production_box_status.dart';
 import 'package:manufex/features/production/domain/mix_box.dart';
@@ -24,7 +25,7 @@ class BoxHistoryList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          text.historyTitle,
+          text.boxContentHistory,
           style: const TextStyle(
             color: AppColors.text,
             fontSize: 16,
@@ -33,13 +34,13 @@ class BoxHistoryList extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          text.historySubtitle,
+          text.boxContentHistorySubtitle,
           style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
         ),
         const SizedBox(height: 12),
         if (history.isEmpty)
           Text(
-            text.noScannedProducts,
+            text.noBoxContents,
             style: const TextStyle(color: AppColors.textMuted),
           )
         else
@@ -99,6 +100,11 @@ class _HistoryRow extends StatelessWidget {
                     color: AppColors.text,
                     fontWeight: FontWeight.w800,
                   ),
+                ),
+                const SizedBox(height: 4),
+                ProductBoxChip(
+                  productName: productName,
+                  boxNumber: box.boxNumber,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -166,7 +172,11 @@ String? _historyDetail(ProductionView view, ProductionBox box) {
 
 String _historyLine(ProductionView view, String workOrderId, int count) {
   for (final order in view.workOrders) {
-    if (order.id == workOrderId) return '${order.woNumber} · $count';
+    if (order.id == workOrderId) {
+      final name = order.productName.trim();
+      if (name.isEmpty) return '${order.woNumber} · $count';
+      return '$name · $count';
+    }
   }
   return '$count';
 }

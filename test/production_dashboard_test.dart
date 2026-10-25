@@ -140,7 +140,7 @@ void main() {
     expect(find.text('30 pcs'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Total per work order')).dy,
-      lessThan(tester.getTopLeft(find.text('Riwayat produk')).dy),
+      lessThan(tester.getTopLeft(find.text('Riwayat isi box')).dy),
     );
     expect(find.text('Print label'), findsNothing);
 

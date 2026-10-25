@@ -32,6 +32,7 @@ void main() {
     expect(find.text('Spare Printer'), findsOneWidget);
     expect(_switchOf(tester, 'Spare Printer').value, isTrue);
     expect(_switchOf(tester, 'Floor Printer').value, isFalse);
+    expect(find.text('Uji cetak label'), findsOneWidget);
 
     await tester.tap(
       find.descendant(
@@ -58,6 +59,7 @@ void main() {
     expect(printer.disconnected, 1);
     expect(reportedConnected, isFalse);
     expect(_switchOf(tester, 'Floor Printer').value, isFalse);
+    expect(find.text('Uji cetak label'), findsNothing);
   });
 
   testWidgets('keeps the switch off when the printer rejects the connection', (

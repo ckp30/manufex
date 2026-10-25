@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/features/production/domain/entities/production_box.dart';
 import 'package:manufex/features/production/domain/entities/production_box_status.dart';
 import 'package:manufex/features/production/domain/entities/work_order.dart';
@@ -8,6 +9,18 @@ import 'package:manufex/features/production/presentation/bloc/production_state.d
 import 'package:manufex/features/production/presentation/widgets/box_history_list.dart';
 
 void main() {
+  test('the same product name keeps one color', () {
+    expect(
+      AppColors.forProduct('Dus Karton'),
+      AppColors.forProduct(' dus karton '),
+    );
+    expect(AppColors.forProduct(''), AppColors.textMuted);
+    expect(
+      AppColors.forProduct('Dus Karton') == AppColors.forProduct('Botol Kaca'),
+      isFalse,
+    );
+  });
+
   testWidgets('history lists scanned products ready to pack', (tester) async {
     final scanned = DateTime.utc(2026, 10, 14, 5, 30);
     await tester.pumpWidget(
@@ -40,12 +53,14 @@ void main() {
       ),
     );
 
-    expect(find.text('Riwayat produk'), findsOneWidget);
+    expect(find.text('Riwayat isi box'), findsOneWidget);
     expect(find.text('Dus Karton'), findsOneWidget);
     expect(find.text('4 pcs'), findsOneWidget);
     expect(find.text('Siap dikemas'), findsOneWidget);
     expect(find.textContaining('14 Okt 2026'), findsOneWidget);
-    expect(find.text('B-001'), findsNothing);
+    expect(find.text('B-001'), findsOneWidget);
+    final number = tester.widget<Text>(find.text('B-001'));
+    expect(number.style?.color, AppColors.forProduct('Dus Karton'));
     expect(find.text('0 pcs'), findsNothing);
   });
 
@@ -73,7 +88,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Belum ada produk yang discan.'), findsOneWidget);
+    expect(find.text('Belum ada isi box.'), findsOneWidget);
   });
 }
 

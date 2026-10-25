@@ -8,7 +8,6 @@ import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
 import 'package:manufex/core/constants/app_constants.dart';
 import 'package:manufex/core/printer/bluetooth_label_printer.dart';
-import 'package:manufex/features/production/domain/entities/label_template.dart';
 import 'package:manufex/features/production/presentation/widgets/bluetooth_printer_sheet.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
@@ -131,10 +130,6 @@ class _Dashboard extends StatelessWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: _TestLabelButton(),
-        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -152,38 +147,6 @@ class _Dashboard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TestLabelButton extends StatelessWidget {
-  const _TestLabelButton();
-
-  Future<void> _print(BuildContext context) async {
-    final text = AppStrings.of(context);
-    try {
-      await sl<BoxLabelPrinter>().printLabel(LabelTemplate.sampleLabel);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(text.testPrintSent)));
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(text.phrase('$error'))));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 48),
-        foregroundColor: AppColors.mint,
-        side: const BorderSide(color: AppColors.mint),
-      ),
-      onPressed: () => _print(context),
-      icon: const Icon(Icons.print_outlined),
-      label: Text(AppStrings.of(context).testPrint),
     );
   }
 }

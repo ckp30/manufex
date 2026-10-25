@@ -15,4 +15,26 @@ abstract final class AppColors {
   static const text = Color(0xFFF5F7FF);
   static const textMuted = Color(0xFF9AA3BB);
   static const textFaint = Color(0xFF6B7388);
+
+  static const _productTones = <Color>[
+    mint,
+    indigo,
+    amber,
+    rose,
+    Color(0xFF7DD3FC),
+    Color(0xFFC4B5FD),
+    Color(0xFFF9A8D4),
+    Color(0xFF86EFAC),
+  ];
+
+  /// Stable color for a product name, so the same product always looks the same.
+  static Color forProduct(String name) {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty) return textMuted;
+    var hash = 0;
+    for (final unit in key.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return _productTones[hash % _productTones.length];
+  }
 }

@@ -8,6 +8,7 @@ class ProductReportLine extends Equatable {
     required this.quantity,
     required this.completed,
     required this.rejected,
+    this.boxNumbers = const [],
   });
 
   /// Local calendar day, without a time of day.
@@ -23,11 +24,45 @@ class ProductReportLine extends Equatable {
   /// Units short at warehouse receipt.
   final int rejected;
 
+  /// Boxes that contributed units to this product on this day.
+  final List<String> boxNumbers;
+
   /// Selesai plus reject.
   int get overall => completed + rejected;
 
   @override
-  List<Object?> get props => [date, productName, quantity, completed, rejected];
+  List<Object?> get props => [
+    date,
+    productName,
+    quantity,
+    completed,
+    rejected,
+    boxNumbers,
+  ];
+}
+
+/// One filled box and the products inside it.
+class BoxContentEntry extends Equatable {
+  const BoxContentEntry({
+    required this.boxNumber,
+    required this.productName,
+    required this.quantity,
+    required this.at,
+    this.contents = const [],
+  });
+
+  final String boxNumber;
+
+  /// Product name, or Campuran when the box holds more than one product.
+  final String productName;
+  final int quantity;
+  final DateTime at;
+
+  /// One line per product inside a mix box. Empty for a single-product box.
+  final List<String> contents;
+
+  @override
+  List<Object?> get props => [boxNumber, productName, quantity, at, contents];
 }
 
 class ProductReport extends Equatable {

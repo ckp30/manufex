@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/locale/app_strings.dart';
@@ -14,11 +15,15 @@ import 'package:manufex/features/auth/presentation/widgets/admin_label_template_
 import 'package:manufex/features/auth/presentation/widgets/admin_shortage_panel.dart';
 import 'package:manufex/features/auth/presentation/widgets/admin_work_order_panel.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
+import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
+import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';
 import 'package:manufex/features/catalog/data/services/product_report_service.dart';
 import 'package:manufex/features/catalog/domain/entities/catalog_product.dart';
 import 'package:manufex/features/catalog/domain/entities/product_report.dart';
+import 'package:manufex/features/catalog/presentation/widgets/box_content_history.dart';
 import 'package:manufex/features/catalog/presentation/widgets/product_report_panel.dart';
+import 'package:manufex/features/catalog/presentation/widgets/reject_history_list.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/data/services/work_order_admin_service.dart';
@@ -37,9 +42,12 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   final _catalog = sl<CatalogService>();
   final _reports = sl<ProductReportService>();
+  final _scans = sl<RejectScanLocalService>();
   final _orders = sl<WorkOrderAdminService>();
   late List<CatalogProduct> _products = _catalog.list();
   late ProductReport _report = _reports.build();
+  late List<BoxContentEntry> _contents = _reports.boxContents();
+  late List<RejectScanModel> _rejects = _scans.newestFirst();
   late List<WorkOrderShortage> _shortages = _orders.shortages();
   var _section = AdminSection.workOrders;
   var _reloadTick = 0;
@@ -52,6 +60,7 @@ class _AdminPageState extends State<AdminPage> {
       _catalog.changes.listen((_) => _reload()),
       sl<ProductionBoxLocalService>().watch().listen((_) => _reload()),
       sl<WorkOrderLocalService>().watch().listen((_) => _reload()),
+      sl<RejectScanLocalService>().watch().listen((_) => _reload()),
     ];
     unawaited(_refresh());
   }
@@ -81,6 +90,8 @@ class _AdminPageState extends State<AdminPage> {
   void _readLocal() {
     _products = _catalog.list();
     _report = _reports.build();
+    _contents = _reports.boxContents();
+    _rejects = _scans.newestFirst();
     _shortages = _orders.shortages();
   }
 
@@ -222,7 +233,16 @@ class _AdminPageState extends State<AdminPage> {
                   onEdit: (product) => _edit(product: product),
                   onDelete: _confirmDelete,
                 ),
-                AdminSection.history => ProductReportPanel(report: _report),
+                AdminSection.history => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductReportPanel(report: _report),
+                    const SizedBox(height: 20),
+                    BoxContentHistory(entries: _contents),
+                    const SizedBox(height: 20),
+                    RejectHistoryList(scans: _rejects),
+                  ],
+                ),
                 AdminSection.label => const AdminLabelTemplatePanel(),
               },
             ],
@@ -536,6 +556,8 @@ class _ProductDialogState extends State<_ProductDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _barcode,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(labelText: text.barcode),
           ),

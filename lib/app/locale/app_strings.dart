@@ -204,12 +204,17 @@ class AppStrings {
       indonesian ? 'Belum ada work order.' : 'No work orders yet.';
   String get productFallback => indonesian ? 'Produk' : 'Product';
   String get historyTitle => indonesian ? 'Riwayat produk' : 'Product history';
-  String get historySubtitle => indonesian
-      ? 'Produk yang sudah discan dan siap dikemas.'
-      : 'Products already scanned and ready to pack.';
-  String get noScannedProducts => indonesian
-      ? 'Belum ada produk yang discan.'
-      : 'No products have been scanned yet.';
+  String get boxContentHistory =>
+      indonesian ? 'Riwayat isi box' : 'Box content history';
+  String get boxContentHistorySubtitle => indonesian
+      ? 'Isi box yang sudah discan.'
+      : 'Contents of boxes already scanned.';
+  String get noBoxContents =>
+      indonesian ? 'Belum ada isi box.' : 'No box contents yet.';
+  String get rejectHistory => indonesian ? 'Riwayat reject' : 'Reject history';
+  String get rejectHistorySubtitle => indonesian
+      ? 'Produk yang dipindai sebagai reject.'
+      : 'Products scanned as rejected.';
   String boxStatusPacking() => indonesian ? 'Sedang dikemas' : 'Being packed';
   String boxStatusReady() => indonesian ? 'Siap dikemas' : 'Ready to pack';
   String boxStatusDone() => indonesian ? 'Selesai' : 'Completed';
@@ -327,6 +332,7 @@ class AppStrings {
   String get labelTemplateHint => indonesian
       ? 'Atur judul dan baris yang tercetak pada label box.'
       : 'Choose the heading and lines printed on a box label.';
+  String get labelPreview => indonesian ? 'Pratinjau label' : 'Label preview';
   String get labelTitle => indonesian ? 'Judul' : 'Title';
   String get labelSubtitle => indonesian ? 'Subjudul' : 'Subtitle';
   String get showWorkOrder =>

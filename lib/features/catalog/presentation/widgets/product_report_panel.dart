@@ -22,35 +22,24 @@ class ProductReportPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = AppStrings.of(context);
-    final dateFormat = DateFormat('dd/MM/yyyy');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                text.historyTitle,
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
+        if (showExcelExport) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(64, 48),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              onPressed: () => _export(context, report),
+              icon: const Icon(Icons.table_chart_outlined, size: 18),
+              label: Text(text.exportExcel),
             ),
-            if (showExcelExport)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(64, 48),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => _export(context, report),
-                icon: const Icon(Icons.table_chart_outlined, size: 18),
-                label: Text(text.exportExcel),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 12),
+        ],
         Row(
           children: [
             Expanded(
@@ -70,17 +59,6 @@ class ProductReportPanel extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (report.lines.isEmpty)
-          Text(
-            text.noScannedProducts,
-            style: const TextStyle(color: AppColors.textMuted),
-          )
-        else
-          for (var index = 0; index < report.lines.length; index++) ...[
-            if (index > 0) const SizedBox(height: 8),
-            _ReportRow(line: report.lines[index], dateFormat: dateFormat),
-          ],
       ],
     );
   }
@@ -109,9 +87,8 @@ class ProductReportPanel extends StatelessWidget {
       );
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failed)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(failed)));
     }
   }
 }
@@ -149,74 +126,6 @@ class _TotalCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(label, style: const TextStyle(color: AppColors.textMuted)),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReportRow extends StatelessWidget {
-  const _ReportRow({required this.line, required this.dateFormat});
-
-  final ProductReportLine line;
-  final DateFormat dateFormat;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line.productName,
-                  style: const TextStyle(
-                    color: AppColors.text,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  dateFormat.format(line.date),
-                  style: const TextStyle(
-                    color: AppColors.textFaint,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${line.quantity} pcs',
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                AppStrings.of(context)
-                    .finishedRejectLine(line.completed, line.rejected),
-                style: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

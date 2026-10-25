@@ -69,6 +69,44 @@ class ProductReportService {
     return ProductReport(lines);
   }
 
+  /// Filled boxes, newest first, with the products stored in each one.
+  List<BoxContentEntry> boxContents() {
+    final rows = <BoxContentEntry>[];
+    for (final box in boxes.getAll()) {
+      if (box.contentCounter <= 0) continue;
+      final lines = MixLines.parse(box.mixLines);
+      if (lines.isEmpty) {
+        rows.add(
+          BoxContentEntry(
+            boxNumber: box.boxNumber,
+            productName: _productName(box.workOrderId),
+            quantity: box.contentCounter,
+            at: _stamp(box),
+          ),
+        );
+        continue;
+      }
+      rows.add(
+        BoxContentEntry(
+          boxNumber: box.boxNumber,
+          productName: MixBox.name,
+          quantity: box.contentCounter,
+          at: _stamp(box),
+          contents: [
+            for (final entry in lines.entries)
+              '${_productName(entry.key)} · ${entry.value}',
+          ],
+        ),
+      );
+    }
+    rows.sort((a, b) {
+      final byTime = b.at.compareTo(a.at);
+      if (byTime != 0) return byTime;
+      return a.boxNumber.compareTo(b.boxNumber);
+    });
+    return rows;
+  }
+
   void _addBox(
     Map<String, _Bucket> grouped,
     ProductionBoxModel box,
@@ -76,9 +114,7 @@ class ProductReportService {
     int quantity,
     ({int completed, int rejected}) outcome,
   ) {
-    final order = workOrders.getById(workOrderId);
-    final name = order?.productName.trim();
-    final productName = name == null || name.isEmpty ? 'Produk' : name;
+    final productName = _productName(workOrderId);
     final day = _day(_stamp(box));
     final key = '${day.year}-${day.month}-${day.day}|$productName';
     final bucket = grouped.putIfAbsent(
@@ -88,6 +124,8 @@ class ProductReportService {
     bucket.quantity += quantity;
     bucket.completed += outcome.completed;
     bucket.rejected += outcome.rejected;
+    final number = box.boxNumber.trim();
+    if (number.isNotEmpty) bucket.boxNumbers.add(number);
   }
 
   ({int completed, int rejected}) _outcome(ProductionBoxModel box) {
@@ -102,6 +140,12 @@ class ProductReportService {
       );
     }
     return (completed: box.contentCounter, rejected: 0);
+  }
+
+  String _productName(String workOrderId) {
+    final name = workOrders.getById(workOrderId)?.productName.trim();
+    if (name == null || name.isEmpty) return 'Produk';
+    return name;
   }
 
   DateTime _stamp(ProductionBoxModel box) {
@@ -123,17 +167,20 @@ class _Bucket {
 
   final DateTime date;
   final String productName;
+  final boxNumbers = <String>{};
   var quantity = 0;
   var completed = 0;
   var rejected = 0;
 
   ProductReportLine toLine() {
+    final numbers = boxNumbers.toList()..sort();
     return ProductReportLine(
       date: date,
       productName: productName,
       quantity: quantity,
       completed: completed,
       rejected: rejected,
+      boxNumbers: numbers,
     );
   }
 }

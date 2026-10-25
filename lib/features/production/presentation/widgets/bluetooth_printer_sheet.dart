@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/core/printer/bluetooth_label_printer.dart';
+import 'package:manufex/features/production/domain/entities/label_template.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
 import 'package:manufex/features/production/presentation/bloc/production_event.dart';
 
@@ -50,6 +51,7 @@ class BluetoothPrinterSheet extends StatefulWidget {
 class _BluetoothPrinterSheetState extends State<BluetoothPrinterSheet> {
   var _loading = true;
   var _unavailable = false;
+  var _printing = false;
   String? _busyAddress;
   String? _error;
   List<NearbyPrinter> _devices = const [];
@@ -104,6 +106,26 @@ class _BluetoothPrinterSheetState extends State<BluetoothPrinterSheet> {
   Future<bool> _disconnect() async {
     await widget.printer.disconnectDevice();
     return false;
+  }
+
+  bool get _printerConnected => _devices.any((device) => device.connected);
+
+  Future<void> _printTest() async {
+    if (_printing || !_printerConnected) return;
+    final text = AppStrings.of(context);
+    setState(() => _printing = true);
+    try {
+      await widget.printer.printLabel(LabelTemplate.sampleLabel);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text.testPrintSent)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text.phrase('$error'))));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
   }
 
   Future<void> _authorize() async {
@@ -220,6 +242,25 @@ class _BluetoothPrinterSheetState extends State<BluetoothPrinterSheet> {
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(_error!, style: const TextStyle(color: AppColors.rose)),
+          ],
+          if (_printerConnected) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(64, 48),
+                foregroundColor: AppColors.mint,
+                side: const BorderSide(color: AppColors.mint),
+              ),
+              onPressed: _printing || _busyAddress != null ? null : _printTest,
+              icon: _printing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.print_outlined),
+              label: Text(text.testPrint),
+            ),
           ],
           if (kIsWeb) ...[
             const SizedBox(height: 8),
