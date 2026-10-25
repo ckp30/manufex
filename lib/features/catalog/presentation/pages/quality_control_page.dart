@@ -159,7 +159,7 @@ class _QualityControlPageState extends State<QualityControlPage> {
                     ),
                   ),
               const SizedBox(height: 20),
-              ProductReportPanel(report: _report),
+              ProductReportPanel(report: _report, showExcelExport: false),
             ],
           ),
         ),

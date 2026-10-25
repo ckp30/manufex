@@ -18,4 +18,5 @@ abstract final class SupabaseTables {
   static const catalogProducts = 'catalog_products';
   static const warehouseReceipts = 'warehouse_receipts';
   static const rejectScans = 'reject_scans';
+  static const labelTemplates = 'label_templates';
 }

@@ -10,12 +10,14 @@ import 'package:manufex/features/catalog/data/datasources/catalog_product_local_
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
 import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
+import 'package:manufex/features/production/data/services/label_template_store.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/data/models/packaging_type_model.dart';
 import 'package:manufex/features/production/data/models/production_box_model.dart';
 import 'package:manufex/features/production/data/models/work_order_model.dart';
+import 'package:manufex/features/production/domain/entities/label_template.dart';
 import 'package:manufex/features/production/domain/entities/production_box_status.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/production/domain/production_codes.dart';
@@ -157,6 +159,7 @@ class SupabaseCrudSync {
           await _pushRejectScans();
         });
         await _step('reject pull', _pullRejectScans);
+        await _step('label template', _syncLabelTemplate);
         return true;
       } catch (error, stackTrace) {
         debugPrint('Supabase CRUD sync failed: $error\n$stackTrace');
@@ -170,6 +173,32 @@ class SupabaseCrudSync {
       await action();
     } catch (error, stackTrace) {
       debugPrint('Supabase $label failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _syncLabelTemplate() async {
+    final preferences = _preferences;
+    if (preferences == null) return;
+    final store = LabelTemplateStore(preferences);
+    final local = store.read();
+    final rows = await _remote.fetchAll(SupabaseTables.labelTemplates);
+    LabelTemplate? remote;
+    for (final row in rows) {
+      if (row['id'] == 'default') {
+        remote = LabelTemplate.fromJson(row);
+      }
+    }
+    final localAt = local.updatedAt;
+    final remoteAt = remote?.updatedAt;
+    final remoteWins =
+        remote != null &&
+        (localAt == null || (remoteAt != null && remoteAt.isAfter(localAt)));
+    if (remoteWins) {
+      await store.replace(remote);
+      return;
+    }
+    if (localAt != null && (remoteAt == null || localAt.isAfter(remoteAt))) {
+      await _remote.upsert(SupabaseTables.labelTemplates, local.toRemote());
     }
   }
 

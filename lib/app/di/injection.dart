@@ -31,6 +31,7 @@ import 'package:manufex/features/auth/data/datasources/auth_local_ds.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
+import 'package:manufex/features/production/data/services/label_template_store.dart';
 import 'package:manufex/features/production/data/services/production_floor_seed.dart';
 import 'package:manufex/features/production/data/services/work_order_admin_service.dart';
 import 'package:manufex/features/production/data/services/production_floor_service.dart';
@@ -209,8 +210,9 @@ Future<void> configureDependencies() async {
       isReady: () => sl<SupabaseGateway>().isReady,
     ),
   );
+  sl.registerLazySingleton(() => LabelTemplateStore(sl()));
   sl.registerLazySingleton<BoxLabelPrinter>(
-    () => BluetoothLabelPrinter(printer: sl()),
+    () => BluetoothLabelPrinter(printer: sl(), templates: sl()),
   );
   sl.registerLazySingleton(() => ProductionBloc(floor: sl(), printer: sl()));
 

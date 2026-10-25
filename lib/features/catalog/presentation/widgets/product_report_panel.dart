@@ -10,9 +10,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class ProductReportPanel extends StatelessWidget {
-  const ProductReportPanel({required this.report, super.key});
+  const ProductReportPanel({
+    required this.report,
+    this.showExcelExport = true,
+    super.key,
+  });
 
   final ProductReport report;
+  final bool showExcelExport;
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +38,16 @@ class ProductReportPanel extends StatelessWidget {
                 ),
               ),
             ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(64, 48),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            if (showExcelExport)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(64, 48),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => _export(context, report),
+                icon: const Icon(Icons.table_chart_outlined, size: 18),
+                label: Text(text.exportExcel),
               ),
-              onPressed: () => _export(context, report),
-              icon: const Icon(Icons.table_chart_outlined, size: 18),
-              label: Text(text.exportExcel),
-            ),
           ],
         ),
         const SizedBox(height: 12),

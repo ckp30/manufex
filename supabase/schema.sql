@@ -283,6 +283,64 @@ create policy production_boxes_delete_floor
   to anon, authenticated
   using (true);
 
+-- Mix boxes are sealed packs whose packaging name is Campuran.
+-- Open boxes stay on the device, so this view only sees rows already pushed.
+drop view if exists public.custom_boxes;
+create or replace view public.mix_boxes
+with (security_invoker = true) as
+select
+  b.id,
+  b.unique_code,
+  b.work_order_code,
+  w.product_name,
+  b.packaging_name,
+  b.max_capacity,
+  b.current_counter,
+  b.box_number,
+  b.status,
+  b.variance_reason,
+  b.updated_at
+from public.production_boxes b
+left join public.work_orders w
+  on w.wo_code = b.work_order_code
+where lower(btrim(b.packaging_name)) = 'campuran';
+
+comment on view public.mix_boxes is
+  'Sealed mix boxes. A mix box is the Campuran pack that holds leftovers of similar products.';
+
+grant select on table public.mix_boxes to anon, authenticated;
+
+-- One label layout for every device. The admin edits it; the floor prints it.
+create table if not exists public.label_templates (
+  id text primary key default 'default',
+  title text not null,
+  subtitle text not null default '',
+  show_work_order boolean not null default true,
+  show_box_number boolean not null default true,
+  show_quantity boolean not null default true,
+  show_detail boolean not null default true,
+  show_qr boolean not null default true,
+  show_payload boolean not null default true,
+  updated_at timestamptz not null default now(),
+  constraint label_templates_singleton check (id = 'default'),
+  constraint label_templates_title_not_blank check (char_length(btrim(title)) > 0)
+);
+
+comment on table public.label_templates is
+  'Thermal label heading and which lines the printer includes.';
+
+alter table public.label_templates enable row level security;
+
+drop policy if exists label_templates_all_floor on public.label_templates;
+create policy label_templates_all_floor
+  on public.label_templates
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+grant select, insert, update, delete on table public.label_templates to anon, authenticated;
+
 alter table public.catalog_products enable row level security;
 
 drop policy if exists catalog_products_select_floor on public.catalog_products;

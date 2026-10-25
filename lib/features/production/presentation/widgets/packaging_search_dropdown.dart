@@ -74,54 +74,54 @@ class _PackagingCapacityDropdownState extends State<PackagingCapacityDropdown> {
         : capacity == null
         ? text.choosePcsPerPack
         : '$capacity pcs';
-    final menu = OverlayPortal(
-      controller: _overlay,
-      overlayChildBuilder: (context) =>
-          _menu(capacity, mixSelected: mixSelected),
-      child: CompositedTransformTarget(
-        link: _layerLink,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: _fieldKey,
-            borderRadius: BorderRadius.circular(16),
-            onTap: _toggle,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: text.pcsPerPack,
-                prefixIcon: const Icon(Icons.inventory_2_outlined),
-                suffixIcon: Icon(
-                  open ? Icons.expand_less : Icons.expand_more,
-                  color: AppColors.mint,
-                ),
-              ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: capacity == null && !mixSelected
-                      ? AppColors.textFaint
-                      : AppColors.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OverlayPortal(
+          controller: _overlay,
+          overlayChildBuilder: (context) =>
+              _menu(capacity, mixSelected: mixSelected),
+          child: CompositedTransformTarget(
+            link: _layerLink,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: _fieldKey,
+                borderRadius: BorderRadius.circular(16),
+                onTap: _toggle,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: text.pcsPerPack,
+                    prefixIcon: const Icon(Icons.inventory_2_outlined),
+                    suffixIcon: Icon(
+                      open ? Icons.expand_less : Icons.expand_more,
+                      color: AppColors.mint,
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: capacity == null && !mixSelected
+                          ? AppColors.textFaint
+                          : AppColors.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    if (!mixSelected) return menu;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        menu,
-        const SizedBox(height: 6),
-        Text(
-          text.mixBoxHint,
-          style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
-        ),
+        if (mixSelected) ...[
+          const SizedBox(height: 6),
+          Text(
+            text.mixBoxHint,
+            style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
+          ),
+        ],
       ],
     );
   }

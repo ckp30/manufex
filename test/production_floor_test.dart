@@ -417,6 +417,27 @@ void main() {
     );
   });
 
+  test('an empty mix box can be replaced by another pack size', () async {
+    await _insertOrder(workOrders, packagingTypes, capacity: 18, target: 8);
+    final mixed = await floor.useMixBox(workOrderId: 'wo-1');
+    expect(mixed.packaging?.name, 'Campuran');
+    expect(mixed.activeBox?.contentCounter, 0);
+
+    final carton = await floor.useCapacity(
+      maxCapacity: 18,
+      workOrderId: 'wo-1',
+    );
+    expect(carton.packaging?.name, 'Carton');
+    expect(carton.activeBox?.maxCapacity, 18);
+    expect(
+      boxes.getAll().where((box) {
+        return box.packagingTypeId == mixed.packaging!.id &&
+            box.currentStatus == ProductionBoxStatus.inProduction;
+      }),
+      isEmpty,
+    );
+  });
+
   test('a full order of 12 or more cannot start in the mix box', () async {
     final now = DateTime.utc(2026, 10, 11);
     await workOrders.put(

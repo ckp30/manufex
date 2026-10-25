@@ -229,6 +229,11 @@ class ProductionFloorService {
     for (final box in stale) {
       await _boxes.deleteById(box.id);
     }
+    if (_isMixPackagingId(packagingTypeId)) return;
+    for (final box in _openMixBoxes()) {
+      if (box.contentCounter > 0) continue;
+      await _boxes.deleteById(box.id);
+    }
   }
 
   Future<void> _ensureActiveBox({

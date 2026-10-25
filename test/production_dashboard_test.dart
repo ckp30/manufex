@@ -177,6 +177,32 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(InputDecorator, '24 pcs'), findsOneWidget);
 
+    await tester.tap(find.widgetWithText(InputDecorator, '24 pcs'));
+    await tester.pump();
+    await tester.tap(find.text('Box campuran'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await bloc.stream.firstWhere((state) {
+        return state.view?.packaging?.name == 'Campuran';
+      });
+    });
+    await tester.pump();
+    expect(find.widgetWithText(InputDecorator, 'Box campuran'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(InputDecorator, 'Box campuran'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ListTile, '20 pcs'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await bloc.stream.firstWhere((state) {
+        return state.view?.packaging?.maxCapacity == 20 &&
+            state.view?.packaging?.name != 'Campuran';
+      });
+    });
+    await tester.pump();
+    expect(find.widgetWithText(InputDecorator, '20 pcs'), findsOneWidget);
+    expect(find.text('Box campuran'), findsNothing);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {
       await bloc.close();

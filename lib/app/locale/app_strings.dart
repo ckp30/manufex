@@ -323,6 +323,30 @@ class AppStrings {
   String get catalog => indonesian ? 'Katalog' : 'Catalog';
   String get shortages => indonesian ? 'Kekurangan' : 'Shortages';
   String get history => indonesian ? 'Riwayat' : 'History';
+  String get labelTemplate => indonesian ? 'Label' : 'Label';
+  String get labelTemplateHint => indonesian
+      ? 'Atur judul dan baris yang tercetak pada label box.'
+      : 'Choose the heading and lines printed on a box label.';
+  String get labelTitle => indonesian ? 'Judul' : 'Title';
+  String get labelSubtitle => indonesian ? 'Subjudul' : 'Subtitle';
+  String get showWorkOrder =>
+      indonesian ? 'Tampilkan work order' : 'Show work order';
+  String get showBoxNumber =>
+      indonesian ? 'Tampilkan nomor box' : 'Show box number';
+  String get showQuantity => indonesian ? 'Tampilkan jumlah' : 'Show quantity';
+  String get showDetail =>
+      indonesian ? 'Tampilkan isi campuran' : 'Show mix lines';
+  String get showQr => indonesian ? 'Tampilkan QR' : 'Show QR';
+  String get showPayload => indonesian ? 'Tampilkan teks QR' : 'Show QR text';
+  String get saveTemplate => indonesian ? 'Simpan template' : 'Save template';
+  String get templateSaved =>
+      indonesian ? 'Template label tersimpan.' : 'Label template saved.';
+  String get templateTitleRequired =>
+      indonesian ? 'Judul label wajib diisi.' : 'The label title is required.';
+  String get testPrint => indonesian ? 'Uji cetak label' : 'Test print label';
+  String get testPrintSent => indonesian
+      ? 'Label uji terkirim ke printer.'
+      : 'The test label was sent to the printer.';
   String get workOrderTarget =>
       indonesian ? 'Target work order' : 'Work order target';
   String get shortageQuantity =>

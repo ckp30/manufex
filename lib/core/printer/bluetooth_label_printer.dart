@@ -1,5 +1,7 @@
 import 'package:manufex/core/constants/app_constants.dart';
 import 'package:manufex/core/printer/printer_service.dart';
+import 'package:manufex/features/production/data/services/label_template_store.dart';
+import 'package:manufex/features/production/domain/entities/label_template.dart';
 import 'package:manufex/features/production/domain/entities/production_session.dart';
 import 'package:thermal_printer_flutter/thermal_printer_flutter.dart';
 
@@ -71,10 +73,14 @@ class PrinterException implements Exception {
 /// disconnect stays disconnected until the operator turns that printer on
 /// again.
 class BluetoothLabelPrinter implements BoxLabelPrinter {
-  BluetoothLabelPrinter({PrinterService? printer})
-    : _printer = printer ?? PrinterService();
+  BluetoothLabelPrinter({
+    PrinterService? printer,
+    LabelTemplateStore? templates,
+  }) : _printer = printer ?? PrinterService(),
+       _templates = templates;
 
   final PrinterService _printer;
+  final LabelTemplateStore? _templates;
   CapabilityProfile? _profile;
   Future<void> _queue = Future<void>.value();
   Printer? _selected;
@@ -224,7 +230,11 @@ class BluetoothLabelPrinter implements BoxLabelPrinter {
     return result;
   }
 
-  Future<List<int>> buildLabelBytes(ProductionLabel label) async {
+  Future<List<int>> buildLabelBytes(
+    ProductionLabel label, {
+    LabelTemplate? template,
+  }) async {
+    final layout = template ?? _templates?.read() ?? LabelTemplate.standard;
     final generator = Generator(PaperSize.mm58, await _capability());
     const center = PosStyles(align: PosAlign.center);
     const centerBold = PosStyles(align: PosAlign.center, bold: true);
@@ -234,25 +244,46 @@ class BluetoothLabelPrinter implements BoxLabelPrinter {
       height: PosTextSize.size2,
       width: PosTextSize.size2,
     );
-    return <int>[
-      ...generator.text('MANUFEX', styles: hero),
-      ...generator.text('PRODUCTION BOX', styles: centerBold),
-      ...generator.hr(),
-      ...generator.text('WO: ${label.woNumber}', styles: centerBold),
-      ...generator.text('Box No: ${label.boxNumber}', styles: hero),
-      ...generator.text('Qty: ${label.quantity}', styles: hero),
-      for (final line in label.detail) ...generator.text(line, styles: center),
-      ...generator.feed(1),
-      ...generator.qrcode(
-        label.qrData,
-        align: PosAlign.center,
-        size: QRSize.size5,
-        cor: QRCorrection.M,
-      ),
-      ...generator.text(label.qrData, styles: center),
-      ...generator.feed(2),
-      ...generator.cut(),
-    ];
+    final bytes = <int>[...generator.text(layout.title, styles: hero)];
+    final subtitle = layout.subtitle.trim();
+    if (subtitle.isNotEmpty) {
+      bytes.addAll(generator.text(subtitle, styles: centerBold));
+    }
+    bytes.addAll(generator.hr());
+    if (layout.showWorkOrder) {
+      bytes.addAll(generator.text('WO: ${label.woNumber}', styles: centerBold));
+    }
+    if (layout.showBoxNumber) {
+      bytes.addAll(generator.text('Box No: ${label.boxNumber}', styles: hero));
+    }
+    if (layout.showQuantity) {
+      bytes.addAll(generator.text('Qty: ${label.quantity}', styles: hero));
+    }
+    if (layout.showDetail) {
+      for (final line in label.detail) {
+        bytes.addAll(generator.text(line, styles: center));
+      }
+    }
+    if (layout.showQr || layout.showPayload) {
+      bytes.addAll(generator.feed(1));
+    }
+    if (layout.showQr) {
+      bytes.addAll(
+        generator.qrcode(
+          label.qrData,
+          align: PosAlign.center,
+          size: QRSize.size5,
+          cor: QRCorrection.M,
+        ),
+      );
+    }
+    if (layout.showPayload) {
+      bytes.addAll(generator.text(label.qrData, styles: center));
+    }
+    bytes
+      ..addAll(generator.feed(2))
+      ..addAll(generator.cut());
+    return bytes;
   }
 
   Future<void> _printLabel(ProductionLabel label) async {
