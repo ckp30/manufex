@@ -19,4 +19,6 @@ abstract final class SupabaseTables {
   static const warehouseReceipts = 'warehouse_receipts';
   static const rejectScans = 'reject_scans';
   static const labelTemplates = 'label_templates';
+  static const unitsOfMeasure = 'units_of_measure';
+  static const inventoryItems = 'inventory_items';
 }

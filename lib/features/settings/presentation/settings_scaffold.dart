@@ -48,11 +48,15 @@ class SettingsGroup extends StatelessWidget {
               ),
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.surface.withValues(alpha: 0.72),
+          Material(
+            color: AppColors.surface.withValues(alpha: 0.72),
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white10),
+              side: const BorderSide(color: Colors.white10),
             ),
             child: Column(children: tiles),
           ),

@@ -1,6 +1,9 @@
 import 'package:hive/hive.dart';
 import 'package:manufex/core/database/hive_enum_adapters.dart';
 import 'package:manufex/core/database/local/local_hive_service.dart';
+import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
+import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
+import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
 import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
 import 'package:manufex/features/production/data/models/packaging_type_model.dart';
@@ -22,6 +25,10 @@ void registerHiveAdapters() {
   _register(RejectScanModelAdapter());
   _register(WarehouseInvoiceModelAdapter());
   _register(WarehouseReturnModelAdapter());
+  _register(UnitOfMeasureModelAdapter());
+  _register(InventoryItemModelAdapter());
+  _register(BomLineModelAdapter());
+  _register(BillOfMaterialsModelAdapter());
   registerLocalHiveAdapters();
 }
 

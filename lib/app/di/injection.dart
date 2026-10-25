@@ -20,6 +20,8 @@ import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/features/bom/data/services/bom_directory.dart';
+import 'package:manufex/features/bom/data/services/company_field_store.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
 import 'package:manufex/features/catalog/data/services/catalog_seed.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';
@@ -58,6 +60,7 @@ Future<void> configureDependencies() async {
   final prefs = await SharedPreferences.getInstance();
   sl.registerSingleton<SharedPreferences>(prefs);
   sl.registerSingleton(AppLanguage(prefs));
+  sl.registerSingleton(CompanyFieldStore(preferences: prefs));
   sl.registerLazySingleton(
     () => const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -84,6 +87,7 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(WarehouseReturnLocalService.new);
   sl.registerLazySingleton(RejectScanLocalService.new);
   sl.registerLazySingleton(CatalogProductLocalService.new);
+  sl.registerLazySingleton(BomDirectory.new);
   sl.registerLazySingleton(() => CatalogService(sl(), sync: sl()));
   sl.registerLazySingleton(() => CatalogSeed(sl()));
   sl.registerLazySingleton(ConnectivityService.new);

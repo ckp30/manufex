@@ -7,6 +7,7 @@ const _allowedByRole = <UserRole, Set<String>>{
   UserRole.warehouseStaff: {AppRoutes.warehouse},
   UserRole.qualityControl: {AppRoutes.quality},
   UserRole.admin: {AppRoutes.catalog},
+  UserRole.inventory: {AppRoutes.inventory},
 };
 
 String homePathFor(UserRole role) => role.homePath;

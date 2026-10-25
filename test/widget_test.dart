@@ -11,6 +11,8 @@ void main() {
     expect(UserRole.warehouseStaff.storageValue, 'warehouse_staff');
     expect(UserRole.qualityControl.storageValue, 'quality_control');
     expect(UserRole.admin.storageValue, 'admin');
+    expect(UserRole.inventory.storageValue, 'inventory');
+    expect(UserRole.inventory.homePath, AppRoutes.inventory);
     expect(UserRole.admin.homePath, AppRoutes.catalog);
     expect(UserRole.qualityControl.homePath, AppRoutes.quality);
   });
@@ -99,6 +101,30 @@ void main() {
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.warehouse),
+      AppRoutes.unauthorized,
+    );
+  });
+
+  test('inventory keeps material stock and cannot open formulas', () {
+    const user = User(
+      id: '5',
+      name: 'Inv',
+      username: 'inventory',
+      role: UserRole.inventory,
+    );
+    const authed = AuthAuthenticated(user);
+
+    expect(homePathFor(user.role), AppRoutes.inventory);
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.login),
+      AppRoutes.inventory,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.inventory),
+      isNull,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.catalog),
       AppRoutes.unauthorized,
     );
   });

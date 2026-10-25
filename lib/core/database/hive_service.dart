@@ -3,6 +3,9 @@ import 'package:manufex/core/constants/app_constants.dart';
 import 'package:manufex/core/database/hive_boxes.dart';
 import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/database/local/local_hive_service.dart';
+import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
+import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
+import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
 import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
 import 'package:manufex/features/production/data/models/packaging_type_model.dart';
@@ -54,6 +57,9 @@ class HiveService {
       Hive.openBox<RejectScanModel>(HiveBoxes.rejectScans),
       Hive.openBox<WarehouseInvoiceModel>(HiveBoxes.warehouseInvoices),
       Hive.openBox<WarehouseReturnModel>(HiveBoxes.warehouseReturns),
+      Hive.openBox<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure),
+      Hive.openBox<InventoryItemModel>(HiveBoxes.inventoryItems),
+      Hive.openBox<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials),
     ]);
     await local.open();
     _initialized = true;
@@ -70,6 +76,9 @@ class HiveService {
       rejectScans.clear(),
       Hive.box<WarehouseInvoiceModel>(HiveBoxes.warehouseInvoices).clear(),
       Hive.box<WarehouseReturnModel>(HiveBoxes.warehouseReturns).clear(),
+      Hive.box<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure).clear(),
+      Hive.box<InventoryItemModel>(HiveBoxes.inventoryItems).clear(),
+      Hive.box<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials).clear(),
       local.workOrders.clear(),
       local.packagingTypes.clear(),
       local.productionBoxes.clear(),

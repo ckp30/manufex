@@ -53,3 +53,6 @@ supabase.env.json
 
 # Resend sending key. Never commit.
 resend.env.json
+
+# Gemini API key for the formula assistant. Copy gemini.env.example.json.
+gemini.env.json

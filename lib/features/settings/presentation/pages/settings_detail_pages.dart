@@ -9,6 +9,7 @@ import 'package:manufex/core/privacy/device_data_eraser.dart';
 import 'package:manufex/core/storage/local_cache_info.dart';
 import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/settings/presentation/settings_scaffold.dart';
 import 'package:manufex/app/locale/app_language.dart';
 import 'package:manufex/app/locale/app_strings.dart';
@@ -141,6 +142,7 @@ class _StoragePageState extends State<StoragePage> {
     setState(() => _erasing = true);
     try {
       await sl<DeviceDataEraser>().erase();
+      await sl<BomDirectory>().ensureStandardUnits();
       sl<AppLanguage>().reload();
     } on Object {
       if (!mounted) return;

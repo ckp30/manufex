@@ -44,6 +44,16 @@ class AuthMockDataSource {
         role: UserRole.warehouseStaff,
       ),
     ),
+    _MockAccount(
+      username: 'inventory',
+      password: 'inventory123',
+      user: UserModel(
+        id: 'usr_inventory',
+        name: 'Inventory Clerk',
+        username: 'inventory',
+        role: UserRole.inventory,
+      ),
+    ),
   ];
 
   Future<UserModel> authenticate({

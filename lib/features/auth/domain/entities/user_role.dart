@@ -4,13 +4,15 @@ enum UserRole {
   operator,
   warehouseStaff,
   qualityControl,
-  admin;
+  admin,
+  inventory;
 
   String get storageValue => switch (this) {
     UserRole.operator => 'operator',
     UserRole.warehouseStaff => 'warehouse_staff',
     UserRole.qualityControl => 'quality_control',
     UserRole.admin => 'admin',
+    UserRole.inventory => 'inventory',
   };
 
   String get homePath => switch (this) {
@@ -18,6 +20,7 @@ enum UserRole {
     UserRole.warehouseStaff => AppRoutes.warehouse,
     UserRole.qualityControl => AppRoutes.quality,
     UserRole.admin => AppRoutes.catalog,
+    UserRole.inventory => AppRoutes.inventory,
   };
 
   String get displayLabel => switch (this) {
@@ -25,6 +28,7 @@ enum UserRole {
     UserRole.warehouseStaff => 'Warehouse staff',
     UserRole.qualityControl => 'Quality control',
     UserRole.admin => 'Admin',
+    UserRole.inventory => 'Inventory',
   };
 
   static UserRole? fromStorage(String? value) {
@@ -33,6 +37,7 @@ enum UserRole {
       'warehouse_staff' => UserRole.warehouseStaff,
       'quality_control' => UserRole.qualityControl,
       'admin' => UserRole.admin,
+      'inventory' => UserRole.inventory,
       _ => null,
     };
   }

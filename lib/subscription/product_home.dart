@@ -251,7 +251,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const Text(
-          'Manufex dipakai operator, kendali mutu, gudang, dan admin. Barcode yang terdaftar menambah isi box. Box penuh disegel, label QR dicetak ke printer thermal, lalu gudang mencatat penerimaan.',
+          'Manufex dipakai operator, kendali mutu, gudang, inventory, dan admin. Barcode yang terdaftar menambah isi box. Box penuh disegel, label QR dicetak ke printer thermal, lalu gudang mencatat penerimaan.',
           style: TextStyle(
             color: AppColors.textMuted,
             fontSize: 16,

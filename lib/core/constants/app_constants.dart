@@ -17,6 +17,7 @@ abstract final class AppConstants {
   /// with sample work orders and catalog rows.
   static const suppressDemoSeedKey = 'manufex_suppress_demo_seed';
   static const languageKey = 'manufex_language';
+  static const productionFieldKey = 'manufex_production_field';
   static const autoUpdateKey = 'manufex_auto_update';
 
   /// Bluetooth thermal printer the production line connects to automatically.

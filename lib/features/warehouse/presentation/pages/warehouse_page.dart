@@ -67,58 +67,16 @@ class _WarehousePageState extends State<WarehousePage> {
   }
 
   Future<void> _recordReturn() async {
-    final buyer = TextEditingController();
-    final product = TextEditingController();
-    final quantity = TextEditingController();
-    final saved = await showDialog<bool>(
+    final input = await showDialog<_ReturnInput>(
       context: context,
-      builder: (context) {
-        final text = AppStrings.of(context);
-        return AlertDialog(
-          title: Text(text.buyerReturn),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: buyer,
-                decoration: InputDecoration(labelText: text.buyerName),
-              ),
-              TextField(
-                controller: product,
-                decoration: InputDecoration(labelText: text.productFallback),
-              ),
-              TextField(
-                controller: quantity,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: text.quantity),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(text.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(text.save),
-            ),
-          ],
-        );
-      },
+      builder: (context) => const _BuyerReturnDialog(),
     );
-    if (saved != true || !mounted) {
-      buyer.dispose();
-      product.dispose();
-      quantity.dispose();
-      return;
-    }
+    if (input == null || !mounted) return;
     try {
       await _stock.recordReturn(
-        buyerName: buyer.text,
-        productName: product.text,
-        quantity: int.tryParse(quantity.text.trim()) ?? 0,
+        buyerName: input.buyer,
+        productName: input.product,
+        quantity: input.quantity,
       );
       _reload();
     } on CacheException catch (error) {
@@ -127,9 +85,6 @@ class _WarehousePageState extends State<WarehousePage> {
         SnackBar(content: Text(AppStrings.of(context).phrase(error.message))),
       );
     }
-    buyer.dispose();
-    product.dispose();
-    quantity.dispose();
   }
 
   @override
@@ -283,6 +238,88 @@ class _WarehousePageState extends State<WarehousePage> {
             ],
         ],
       ),
+    );
+  }
+}
+
+class _ReturnInput {
+  const _ReturnInput({
+    required this.buyer,
+    required this.product,
+    required this.quantity,
+  });
+
+  final String buyer;
+  final String product;
+  final int quantity;
+}
+
+class _BuyerReturnDialog extends StatefulWidget {
+  const _BuyerReturnDialog();
+
+  @override
+  State<_BuyerReturnDialog> createState() => _BuyerReturnDialogState();
+}
+
+class _BuyerReturnDialogState extends State<_BuyerReturnDialog> {
+  final _buyer = TextEditingController();
+  final _product = TextEditingController();
+  final _quantity = TextEditingController();
+
+  @override
+  void dispose() {
+    _buyer.dispose();
+    _product.dispose();
+    _quantity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppStrings.of(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(text.buyerReturn),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _buyer,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: text.buyerName),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _product,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: text.productFallback),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _quantity,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(labelText: text.quantity),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(text.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(
+            _ReturnInput(
+              buyer: _buyer.text,
+              product: _product.text,
+              quantity: int.tryParse(_quantity.text.trim()) ?? 0,
+            ),
+          ),
+          child: Text(text.save),
+        ),
+      ],
     );
   }
 }

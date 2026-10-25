@@ -7,6 +7,9 @@ abstract final class HiveBoxes {
   static const rejectScans = 'reject_scans';
   static const warehouseInvoices = 'warehouse_invoices';
   static const warehouseReturns = 'warehouse_returns';
+  static const unitsOfMeasure = 'units_of_measure';
+  static const inventoryItems = 'inventory_items';
+  static const billsOfMaterials = 'bills_of_materials';
 
   /// Offline cache of the Supabase local-first tables.
   /// Kept separate from the floor boxes above, which use a different layout.
@@ -30,4 +33,8 @@ abstract final class HiveTypeIds {
   static const rejectScan = 11;
   static const warehouseInvoice = 12;
   static const warehouseReturn = 13;
+  static const unitOfMeasure = 14;
+  static const inventoryItem = 15;
+  static const bomLine = 16;
+  static const billOfMaterials = 17;
 }

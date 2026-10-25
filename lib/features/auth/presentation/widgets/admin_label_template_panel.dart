@@ -113,11 +113,15 @@ class _AdminLabelTemplatePanelState extends State<AdminLabelTemplatePanel> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
+        Material(
+          color: AppColors.surface,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            side: const BorderSide(color: AppColors.border),
           ),
           child: Column(
             children: [

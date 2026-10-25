@@ -263,11 +263,15 @@ class _EmployeesState extends State<_Employees> {
             for (final employee in portal.employees)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
+                child: Material(
+                  color: AppColors.surface,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    side: const BorderSide(color: AppColors.border),
                   ),
                   child: ListTile(
                     title: Text(
@@ -445,6 +449,7 @@ class _EmployeeForm extends StatelessWidget {
               child: Text('Kendali mutu'),
             ),
             DropdownMenuItem(value: 'admin', child: Text('Admin')),
+            DropdownMenuItem(value: 'inventory', child: Text('Inventory')),
           ],
           onChanged: portal.busy
               ? null
@@ -486,6 +491,7 @@ String _roleLabel(String role) {
     'warehouse_staff' => 'Staf gudang',
     'quality_control' => 'Kendali mutu',
     'admin' => 'Admin',
+    'inventory' => 'Inventory',
     _ => 'Operator produksi',
   };
 }

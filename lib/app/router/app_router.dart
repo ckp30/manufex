@@ -12,6 +12,8 @@ import 'package:manufex/features/settings/presentation/pages/settings_detail_pag
 import 'package:manufex/features/settings/presentation/pages/settings_page.dart';
 import 'package:manufex/features/legal/domain/legal_copy.dart';
 import 'package:manufex/features/legal/presentation/pages/legal_page.dart';
+import 'package:manufex/features/bom/presentation/pages/bom_editor_page.dart';
+import 'package:manufex/features/bom/presentation/pages/inventory_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_control_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_scanner_page.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
@@ -90,8 +92,19 @@ GoRouter createAppRouter({
         ],
       ),
       GoRoute(
+        path: AppRoutes.inventory,
+        builder: (context, state) => const InventoryPage(),
+      ),
+      GoRoute(
         path: AppRoutes.catalog,
         builder: (context, state) => const AdminPage(),
+        routes: [
+          GoRoute(
+            path: 'bom/edit',
+            builder: (context, state) =>
+                BomEditorPage(bomId: state.uri.queryParameters['id']),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.quality,

@@ -8,6 +8,8 @@ abstract final class AppRoutes {
   static const warehouseOutbound = '/warehouse/outbound';
   static const warehouseOutboundScan = '/warehouse/outbound/scan';
   static const catalog = '/catalog';
+  static const inventory = '/inventory';
+  static const bomEditor = '/catalog/bom/edit';
   static const quality = '/quality';
   static const qualityScan = '/quality/scan';
   static const unauthorized = '/unauthorized';

@@ -204,11 +204,20 @@ void main() {
     expect(find.text('Scan box inbound'), findsOneWidget);
     expect(find.text('Outbound'), findsOneWidget);
 
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.tap(find.text('Pengembalian buyer'));
     await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Jumlah'), findsOneWidget);
+
     await tester.enterText(find.byType(TextField).at(0), 'Buyer A');
     await tester.enterText(find.byType(TextField).at(1), 'Housing');
     await tester.enterText(find.byType(TextField).at(2), '2');
+    await tester.ensureVisible(find.text('Simpan'));
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 

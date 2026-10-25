@@ -3,6 +3,7 @@
 --
 -- work_orders and packaging_types are admin-managed master data.
 -- production_boxes are written by the floor and pushed when online.
+-- units_of_measure and inventory_items are the materials and supplies stock.
 -- Clients own updated_at (last write wins). The server does not overwrite it.
 
 create extension if not exists pgcrypto;
@@ -1055,8 +1056,13 @@ create table if not exists public.employees (
   constraint employees_email_not_blank check (char_length(btrim(email)) > 0),
   constraint employees_phone_not_blank check (char_length(btrim(phone)) > 0),
   constraint employees_role_check check (
-    role in ('operator', 'warehouse_staff', 'quality_control', 'admin')
+    role in ('operator', 'warehouse_staff', 'quality_control', 'admin', 'inventory')
   )
+);
+
+alter table public.employees drop constraint if exists employees_role_check;
+alter table public.employees add constraint employees_role_check check (
+  role in ('operator', 'warehouse_staff', 'quality_control', 'admin', 'inventory')
 );
 
 create index if not exists employees_account_idx
@@ -1392,3 +1398,219 @@ create policy employees_own_update
       where auth_user_id = auth.uid()
     )
   );
+
+-- Materials and supplies stock.
+-- stock_units and factor_units use scale 1000000000: 1 displayed unit is 1000000000.
+-- The Flutter app uses the publishable anon key, same as the floor tables.
+
+create table if not exists public.units_of_measure (
+  id text primary key,
+  code text not null,
+  name_id text not null,
+  name_en text not null,
+  dimension text not null,
+  factor_units bigint not null,
+  system_defined boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint units_of_measure_id_not_blank check (char_length(btrim(id)) > 0),
+  constraint units_of_measure_code_not_blank check (
+    char_length(btrim(code)) > 0 and char_length(code) <= 32
+  ),
+  constraint units_of_measure_name_id_length check (
+    char_length(btrim(name_id)) > 0 and char_length(name_id) <= 80
+  ),
+  constraint units_of_measure_name_en_length check (
+    char_length(btrim(name_en)) > 0 and char_length(name_en) <= 80
+  ),
+  constraint units_of_measure_dimension_check check (
+    dimension in ('count', 'mass', 'volume', 'length', 'area')
+  ),
+  constraint units_of_measure_factor_positive check (factor_units > 0)
+);
+
+create table if not exists public.inventory_items (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  name text not null,
+  kind text not null,
+  category text not null default 'material',
+  sector text not null default 'general',
+  base_uom_id text not null references public.units_of_measure (id) on update cascade,
+  description text not null default '',
+  active boolean not null default true,
+  stock_units bigint not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint inventory_items_code_check check (code ~ '^[A-Za-z0-9][A-Za-z0-9-]{1,31}$'),
+  constraint inventory_items_name_length check (
+    char_length(btrim(name)) > 0 and char_length(name) <= 80
+  ),
+  constraint inventory_items_kind_check check (
+    kind in ('finished', 'semiFinished', 'raw', 'packaging')
+  ),
+  constraint inventory_items_category_check check (
+    category in ('material', 'supplies')
+  ),
+  constraint inventory_items_sector_check check (
+    sector in (
+      'food',
+      'beverage',
+      'automotive',
+      'textile',
+      'garment',
+      'furniture',
+      'electronics',
+      'general',
+      'footwear'
+    )
+  ),
+  constraint inventory_items_description_length check (char_length(description) <= 200),
+  constraint inventory_items_stock_nonnegative check (stock_units >= 0)
+);
+
+create unique index if not exists units_of_measure_code_upper_idx
+  on public.units_of_measure (upper(btrim(code)));
+
+create index if not exists units_of_measure_updated_at_idx
+  on public.units_of_measure (updated_at, id);
+
+create unique index if not exists inventory_items_code_upper_idx
+  on public.inventory_items (upper(btrim(code)));
+
+create index if not exists inventory_items_updated_at_idx
+  on public.inventory_items (updated_at, id);
+
+create index if not exists inventory_items_category_idx
+  on public.inventory_items (category);
+
+create index if not exists inventory_items_base_uom_idx
+  on public.inventory_items (base_uom_id);
+
+comment on table public.units_of_measure is
+  'Stock units. Standard rows are seeded and cannot be edited. factor_units is scaled by 1000000000.';
+comment on table public.inventory_items is
+  'Materials and supplies on hand. stock_units is the quantity in base_uom_id, scaled by 1000000000.';
+comment on column public.inventory_items.category is
+  'material is Bahan. supplies is Barang perlengkapan.';
+comment on column public.inventory_items.sector is
+  'Company production field stored on the item so its code prefix stays stable.';
+
+create or replace function public.units_of_measure_guard()
+returns trigger
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+begin
+  if old.system_defined then
+    raise exception 'unit_system';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists units_of_measure_guard on public.units_of_measure;
+create trigger units_of_measure_guard
+  before update or delete on public.units_of_measure
+  for each row
+  execute function public.units_of_measure_guard();
+
+revoke all on function public.units_of_measure_guard() from public, anon, authenticated;
+
+insert into public.units_of_measure (
+  id, code, name_id, name_en, dimension, factor_units, system_defined
+)
+values
+  ('pcs', 'PCS', 'Pcs', 'Pieces', 'count', 1000000000, true),
+  ('pair', 'PASANG', 'Pasang', 'Pair', 'count', 2000000000, true),
+  ('dozen', 'LUSIN', 'Lusin', 'Dozen', 'count', 12000000000, true),
+  ('mg', 'MG', 'Miligram', 'Milligram', 'mass', 1000, true),
+  ('g', 'G', 'Gram', 'Gram', 'mass', 1000000, true),
+  ('kg', 'KG', 'Kilogram', 'Kilogram', 'mass', 1000000000, true),
+  ('t', 'TON', 'Ton', 'Tonne', 'mass', 1000000000000, true),
+  ('oz', 'OZ', 'Ons', 'Ounce', 'mass', 28349523, true),
+  ('lb', 'LB', 'Pon', 'Pound', 'mass', 453592370, true),
+  ('ml', 'ML', 'Mililiter', 'Milliliter', 'volume', 1000000, true),
+  ('cl', 'CL', 'Sentiliter', 'Centiliter', 'volume', 10000000, true),
+  ('l', 'L', 'Liter', 'Liter', 'volume', 1000000000, true),
+  ('m3', 'M3', 'Meter kubik', 'Cubic meter', 'volume', 1000000000000, true),
+  ('floz', 'FL OZ', 'Ons cair (US)', 'Fluid ounce (US)', 'volume', 29573530, true),
+  ('gal', 'GAL', 'Galon (US)', 'Gallon (US)', 'volume', 3785411784, true),
+  ('mm', 'MM', 'Milimeter', 'Millimeter', 'length', 1000000, true),
+  ('cm', 'CM', 'Sentimeter', 'Centimeter', 'length', 10000000, true),
+  ('m', 'M', 'Meter', 'Meter', 'length', 1000000000, true),
+  ('km', 'KM', 'Kilometer', 'Kilometer', 'length', 1000000000000, true),
+  ('in', 'IN', 'Inci', 'Inch', 'length', 25400000, true),
+  ('ft', 'FT', 'Kaki', 'Foot', 'length', 304800000, true),
+  ('yd', 'YD', 'Yard', 'Yard', 'length', 914400000, true),
+  ('cm2', 'CM2', 'Sentimeter persegi', 'Square centimeter', 'area', 100000, true),
+  ('m2', 'M2', 'Meter persegi', 'Square meter', 'area', 1000000000, true),
+  ('ft2', 'FT2', 'Kaki persegi', 'Square foot', 'area', 92903040, true)
+on conflict (id) do nothing;
+
+grant select, insert, update, delete on table public.units_of_measure to anon, authenticated;
+grant select, insert, update, delete on table public.inventory_items to anon, authenticated;
+
+alter table public.units_of_measure enable row level security;
+alter table public.inventory_items enable row level security;
+
+drop policy if exists units_of_measure_select_floor on public.units_of_measure;
+create policy units_of_measure_select_floor
+  on public.units_of_measure
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists units_of_measure_insert_floor on public.units_of_measure;
+create policy units_of_measure_insert_floor
+  on public.units_of_measure
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists units_of_measure_update_floor on public.units_of_measure;
+create policy units_of_measure_update_floor
+  on public.units_of_measure
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists units_of_measure_delete_floor on public.units_of_measure;
+create policy units_of_measure_delete_floor
+  on public.units_of_measure
+  for delete
+  to anon, authenticated
+  using (true);
+
+drop policy if exists inventory_items_select_floor on public.inventory_items;
+create policy inventory_items_select_floor
+  on public.inventory_items
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists inventory_items_insert_floor on public.inventory_items;
+create policy inventory_items_insert_floor
+  on public.inventory_items
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists inventory_items_update_floor on public.inventory_items;
+create policy inventory_items_update_floor
+  on public.inventory_items
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists inventory_items_delete_floor on public.inventory_items;
+create policy inventory_items_delete_floor
+  on public.inventory_items
+  for delete
+  to anon, authenticated
+  using (true);

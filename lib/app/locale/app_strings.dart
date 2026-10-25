@@ -103,12 +103,14 @@ class AppStrings {
             'operator / operator123  → Lini produksi\n'
             'admin / admin123  → Admin\n'
             'quality / quality123  → Kendali mutu\n'
-            'warehouse / warehouse123  → Penerimaan gudang'
+            'warehouse / warehouse123  → Penerimaan gudang\n'
+            'inventory / inventory123  → Stok bahan dan barang perlengkapan'
       : 'Mock accounts\n'
             'operator / operator123  → Production Line\n'
             'admin / admin123  → Admin\n'
             'quality / quality123  → Quality Control\n'
-            'warehouse / warehouse123  → Warehouse Receipt';
+            'warehouse / warehouse123  → Warehouse Receipt\n'
+            'inventory / inventory123  → Materials and supplies stock';
   String get accessDenied => indonesian ? 'Akses ditolak' : 'Access denied';
   String get roleCannotOpen => indonesian
       ? 'Peran Anda tidak dapat membuka area ini.'
@@ -125,6 +127,7 @@ class AppStrings {
     UserRole.warehouseStaff => indonesian ? 'Staf gudang' : 'Warehouse staff',
     UserRole.qualityControl => indonesian ? 'Kendali mutu' : 'Quality control',
     UserRole.admin => 'Admin',
+    UserRole.inventory => indonesian ? 'Inventory' : 'Inventory',
   };
 
   String get productionLine => indonesian ? 'Lini produksi' : 'Production Line';
@@ -326,6 +329,7 @@ class AppStrings {
   String get notRegistered => indonesian ? 'Tidak terdaftar' : 'Not registered';
   String get products => indonesian ? 'Produk' : 'Products';
   String get catalog => indonesian ? 'Katalog' : 'Catalog';
+  String get formula => indonesian ? 'Formula' : 'Formula';
   String get shortages => indonesian ? 'Kekurangan' : 'Shortages';
   String get history => indonesian ? 'Riwayat' : 'History';
   String get labelTemplate => indonesian ? 'Label' : 'Label';

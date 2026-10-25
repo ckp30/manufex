@@ -11,6 +11,7 @@ import 'package:manufex/core/supabase/local_first_sync.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/catalog/data/services/catalog_seed.dart';
 import 'package:manufex/features/production/data/services/production_floor_seed.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_sync.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
 Future<void> bootstrapManufex() async {
   await configureDependencies();
   await sl<HiveService>().init();
+  await sl<BomDirectory>().ensureStandardUnits();
   await sl<SupabaseGateway>().init();
   final synced = await sl<SupabaseCrudSync>().sync();
   final suppressDemoSeed =

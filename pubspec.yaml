@@ -37,6 +37,9 @@ dependencies:
   share_plus: ^12.0.2
   url_launcher: ^6.3.2
   qr_flutter: ^4.1.0
+  genui: ^0.10.4
+  json_schema_builder: ^0.1.7
+  google_generative_ai: ^0.4.7
 
 dev_dependencies:
   flutter_test:
