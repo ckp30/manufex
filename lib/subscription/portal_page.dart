@@ -16,24 +16,36 @@ import 'package:manufex/subscription/product_home.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class PortalPage extends StatelessWidget {
-  const PortalPage({required this.portal, super.key});
+  const PortalPage({
+    required this.portal,
+    this.blockedAppAccess = false,
+    super.key,
+  });
 
   final PortalController? portal;
+  final bool blockedAppAccess;
 
   @override
   Widget build(BuildContext context) {
     final portal = this.portal;
     if (portal == null) {
-      return const ProductHome(
+      return ProductHome(
         notice: 'Portal ini membutuhkan SUPABASE_URL dan SUPABASE_ANON_KEY.',
+        blockedAppAccess: blockedAppAccess,
       );
     }
     return ListenableBuilder(
       listenable: portal,
       builder: (context, _) {
         return switch (portal.stage) {
-          PortalStage.signedOut => ProductHome(portal: portal),
-          _ => _Workspace(portal: portal),
+          PortalStage.signedOut => ProductHome(
+            portal: portal,
+            blockedAppAccess: blockedAppAccess,
+          ),
+          _ => _Workspace(
+            portal: portal,
+            blockedAppAccess: blockedAppAccess,
+          ),
         };
       },
     );
@@ -41,9 +53,13 @@ class PortalPage extends StatelessWidget {
 }
 
 class _Workspace extends StatelessWidget {
-  const _Workspace({required this.portal});
+  const _Workspace({
+    required this.portal,
+    this.blockedAppAccess = false,
+  });
 
   final PortalController portal;
+  final bool blockedAppAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +90,10 @@ class _Workspace extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (blockedAppAccess) ...[
+                              const WebAppBlockedBanner(),
+                              const SizedBox(height: 20),
+                            ],
                             if (portal.account != null) ...[
                               AccountIdentity(account: portal.account!),
                               const SizedBox(height: 20),

@@ -1,3 +1,6 @@
+const webFloorAppBlockedMessage =
+    'Akses web untuk aplikasi operasional Manufex diblokir. Aplikasi hanya dapat diakses di perangkat ponsel (Android & iOS). Halaman web ini khusus untuk portal langganan.';
+
 String portalErrorText(String error) {
   if (emailSendLimited(error)) {
     return 'Karyawan tersimpan. Email belum terkirim karena batas pengiriman Supabase sudah tercapai. Bagikan tautan aplikasi di bawah, atau coba lagi sekitar satu jam lagi.';

@@ -17,10 +17,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Public web home. The product is presented first. Plan tiers follow.
 class ProductHome extends StatefulWidget {
-  const ProductHome({this.portal, this.notice, super.key});
+  const ProductHome({
+    this.portal,
+    this.notice,
+    this.blockedAppAccess = false,
+    super.key,
+  });
 
   final PortalController? portal;
   final String? notice;
+  final bool blockedAppAccess;
 
   @override
   State<ProductHome> createState() => _ProductHomeState();
@@ -58,6 +64,10 @@ class _ProductHomeState extends State<ProductHome> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (widget.blockedAppAccess) ...[
+                                  const WebAppBlockedBanner(),
+                                  const SizedBox(height: 24),
+                                ],
                                 _Hero(
                                   wide: wide,
                                   onPricing: () => _reveal(_pricingKey),
@@ -260,7 +270,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Hitungan tetap berjalan di perangkat karyawan. Akun pabrik menyelaraskan data saat tersambung.',
+          'Hitungan tetap berjalan di perangkat karyawan. Akun pabrik menyelaraskan data saat tersambung. Aplikasi operasional hanya dapat diakses di perangkat ponsel, sedangkan akses web dikhususkan untuk portal langganan.',
           style: TextStyle(
             color: AppColors.textFaint,
             fontSize: 14,
@@ -1017,6 +1027,45 @@ class _Kicker extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.1,
+      ),
+    );
+  }
+}
+
+class WebAppBlockedBanner extends StatelessWidget {
+  const WebAppBlockedBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.45)),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.smartphone_rounded,
+              color: AppColors.amber,
+              size: 22,
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                webFloorAppBlockedMessage,
+                style: TextStyle(
+                  color: AppColors.text,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

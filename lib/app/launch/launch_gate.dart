@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:manufex/app/app.dart';
@@ -5,12 +6,21 @@ import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/locale/app_language.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/launch/launch_screen.dart';
+import 'package:manufex/app/router/route_guards.dart';
 import 'package:manufex/app/theme/app_colors.dart';
+import 'package:manufex/features/auth/presentation/pages/mobile_only_page.dart';
 
 class LaunchGate extends StatefulWidget {
-  const LaunchGate({required this.bootstrap, super.key});
+  const LaunchGate({
+    required this.bootstrap,
+    this.isWeb = kIsWeb,
+    this.platform,
+    super.key,
+  });
 
   final Future<void> Function() bootstrap;
+  final bool isWeb;
+  final TargetPlatform? platform;
 
   @override
   State<LaunchGate> createState() => _LaunchGateState();
@@ -27,9 +37,17 @@ class _LaunchGateState extends State<LaunchGate> {
   var _leaving = false;
   String? _errorMessage;
 
+  bool get _allowed => isMobilePhonePlatform(
+        isWeb: widget.isWeb,
+        platform: widget.platform,
+      );
+
   @override
   void initState() {
     super.initState();
+    if (!_allowed) {
+      return;
+    }
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -46,6 +64,9 @@ class _LaunchGateState extends State<LaunchGate> {
   }
 
   Future<void> _open() async {
+    if (!_allowed) {
+      return;
+    }
     try {
       await widget.bootstrap();
     } catch (error, stackTrace) {
@@ -99,8 +120,11 @@ class _LaunchGateState extends State<LaunchGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_allowed) {
+      return const MobileOnlyApp();
+    }
     if (!_showSplash) {
-      return const ManufexApp();
+      return ManufexApp(isWeb: widget.isWeb, platform: widget.platform);
     }
     return LaunchScreen(
       errorMessage: _errorMessage,

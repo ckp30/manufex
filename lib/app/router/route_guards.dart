@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
@@ -9,6 +10,39 @@ const _allowedByRole = <UserRole, Set<String>>{
   UserRole.admin: {AppRoutes.catalog},
   UserRole.inventory: {AppRoutes.inventory},
 };
+
+const _floorRootPaths = <String>{
+  AppRoutes.login,
+  AppRoutes.production,
+  AppRoutes.warehouse,
+  AppRoutes.inventory,
+  AppRoutes.catalog,
+  AppRoutes.quality,
+  AppRoutes.unauthorized,
+  AppRoutes.mobileOnly,
+  AppRoutes.settings,
+};
+
+/// True only when running natively on a mobile phone platform (Android or iOS).
+/// Web access and desktop platforms are blocked from the operational floor app.
+bool isMobilePhonePlatform({
+  bool isWeb = kIsWeb,
+  TargetPlatform? platform,
+}) {
+  if (isWeb) return false;
+  final target = platform ?? defaultTargetPlatform;
+  return target == TargetPlatform.android || target == TargetPlatform.iOS;
+}
+
+/// True when [location] targets an operational floor-app route rather than the
+/// public subscription portal root.
+bool isFloorAppPath(String location) {
+  final normalized = location.trim().isEmpty ? '/' : location.trim();
+  final path = Uri.tryParse(normalized)?.path ?? normalized;
+  return _floorRootPaths.any(
+    (root) => path == root || path.startsWith('$root/'),
+  );
+}
 
 String homePathFor(UserRole role) => role.homePath;
 
@@ -37,7 +71,23 @@ bool isAuthSettled(AuthState state) {
 String? redirectForAuth({
   required AuthState authState,
   required String location,
+  bool isWeb = kIsWeb,
+  TargetPlatform? platform,
 }) {
+  if (!isMobilePhonePlatform(isWeb: isWeb, platform: platform)) {
+    if (location == AppRoutes.mobileOnly || isLegalPath(location)) {
+      return null;
+    }
+    return AppRoutes.mobileOnly;
+  }
+
+  if (location == AppRoutes.mobileOnly) {
+    if (authState is AuthAuthenticated) {
+      return homePathFor(authState.user.role);
+    }
+    return AppRoutes.login;
+  }
+
   if (!isAuthSettled(authState)) {
     return null;
   }

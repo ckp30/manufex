@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:manufex/app/locale/app_strings.dart';
@@ -128,18 +127,6 @@ class _BluetoothPrinterSheetState extends State<BluetoothPrinterSheet> {
     }
   }
 
-  Future<void> _authorize() async {
-    if (_busyAddress != null) return;
-    setState(() => _error = null);
-    final picked = await widget.printer.authorizePrinter();
-    if (!mounted || picked == null) return;
-    final known = _devices.any((device) => device.address == picked.address);
-    if (!known) {
-      setState(() => _devices = [..._devices, picked]);
-    }
-    await _toggle(picked, true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final text = AppStrings.of(context);
@@ -260,14 +247,6 @@ class _BluetoothPrinterSheetState extends State<BluetoothPrinterSheet> {
                     )
                   : const Icon(Icons.print_outlined),
               label: Text(text.testPrint),
-            ),
-          ],
-          if (kIsWeb) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _loading || _busyAddress != null ? null : _authorize,
-              icon: const Icon(Icons.bluetooth_searching_rounded),
-              label: Text(text.findBluetoothDevice),
             ),
           ],
         ],

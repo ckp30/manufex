@@ -1,13 +1,13 @@
 {
-    "name": "Manufex",
-    "short_name": "Manufex",
+    "name": "Manufex Subscription Portal",
+    "short_name": "Manufex Portal",
     "start_url": ".",
-    "display": "standalone",
+    "display": "browser",
     "background_color": "#070910",
     "theme_color": "#070910",
-    "description": "Aplikasi lini produksi untuk hitung unit, segel box, label QR, kendali mutu, dan penerimaan gudang.",
+    "description": "Portal langganan Manufex. Aplikasi operasional hanya tersedia di perangkat ponsel.",
     "orientation": "any",
-    "prefer_related_applications": false,
+    "prefer_related_applications": true,
     "icons": [
         {
             "src": "icons/Icon-192.png",

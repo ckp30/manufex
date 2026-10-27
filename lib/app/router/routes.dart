@@ -13,6 +13,7 @@ abstract final class AppRoutes {
   static const quality = '/quality';
   static const qualityScan = '/quality/scan';
   static const unauthorized = '/unauthorized';
+  static const mobileOnly = '/mobile-only';
   static const privacy = '/legal/privacy';
   static const terms = '/legal/terms';
   static const settings = '/settings';

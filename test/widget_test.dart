@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manufex/app/router/route_guards.dart';
 import 'package:manufex/app/router/routes.dart';
@@ -149,6 +150,89 @@ void main() {
         location: AppRoutes.warehouse,
       ),
       AppRoutes.login,
+    );
+  });
+
+  test('blocks web and non-phone devices from the operational app', () {
+    const authed = AuthAuthenticated(
+      User(
+        id: '1',
+        name: 'Op',
+        username: 'operator',
+        role: UserRole.operator,
+      ),
+    );
+
+    expect(
+      isMobilePhonePlatform(isWeb: false, platform: TargetPlatform.android),
+      isTrue,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: false, platform: TargetPlatform.iOS),
+      isTrue,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: true, platform: TargetPlatform.android),
+      isFalse,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: true, platform: TargetPlatform.iOS),
+      isFalse,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: false, platform: TargetPlatform.linux),
+      isFalse,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: false, platform: TargetPlatform.macOS),
+      isFalse,
+    );
+    expect(
+      isMobilePhonePlatform(isWeb: false, platform: TargetPlatform.windows),
+      isFalse,
+    );
+
+    expect(
+      redirectForAuth(
+        authState: const AuthUnauthenticated(),
+        location: AppRoutes.login,
+        isWeb: true,
+      ),
+      AppRoutes.mobileOnly,
+    );
+    expect(
+      redirectForAuth(
+        authState: authed,
+        location: AppRoutes.production,
+        isWeb: true,
+      ),
+      AppRoutes.mobileOnly,
+    );
+    expect(
+      redirectForAuth(
+        authState: authed,
+        location: AppRoutes.production,
+        isWeb: false,
+        platform: TargetPlatform.linux,
+      ),
+      AppRoutes.mobileOnly,
+    );
+    expect(
+      redirectForAuth(
+        authState: authed,
+        location: AppRoutes.mobileOnly,
+        isWeb: true,
+      ),
+      isNull,
+    );
+    expect(
+      redirectForAuth(
+        authState: authed,
+        location: AppRoutes.mobileOnly,
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      AppRoutes.production,
     );
   });
 }

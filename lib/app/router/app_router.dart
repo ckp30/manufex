@@ -4,9 +4,10 @@ import 'package:manufex/app/router/go_router_refresh.dart';
 import 'package:manufex/app/router/route_guards.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/core/printer/bluetooth_label_printer.dart';
+import 'package:manufex/features/admin/presentation/pages/admin_page.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:manufex/features/auth/presentation/pages/admin_page.dart';
 import 'package:manufex/features/auth/presentation/pages/login_page.dart';
+import 'package:manufex/features/auth/presentation/pages/mobile_only_page.dart';
 import 'package:manufex/features/auth/presentation/pages/unauthorized_page.dart';
 import 'package:manufex/features/settings/presentation/pages/settings_detail_pages.dart';
 import 'package:manufex/features/settings/presentation/pages/settings_page.dart';
@@ -119,6 +120,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.unauthorized,
         builder: (context, state) => const UnauthorizedPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.mobileOnly,
+        builder: (context, state) => const MobileOnlyPage(),
       ),
       GoRoute(
         path: AppRoutes.settings,

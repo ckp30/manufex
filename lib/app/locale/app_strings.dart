@@ -116,6 +116,15 @@ class AppStrings {
       ? 'Peran Anda tidak dapat membuka area ini.'
       : 'Your role cannot open this area.';
   String get goToMyArea => indonesian ? 'Ke area saya' : 'Go to my area';
+  String get mobileOnlyTitle => indonesian
+      ? 'Hanya di perangkat ponsel'
+      : 'Mobile phone only';
+  String get mobileOnlyBody => indonesian
+      ? 'Akses web untuk aplikasi operasional Manufex diblokir. Aplikasi hanya dapat diakses di perangkat ponsel (Android & iOS). Akses web dikhususkan untuk portal langganan.'
+      : 'Web access to the Manufex operational app is blocked. The app can only be accessed on a mobile phone (Android & iOS). Web access is reserved for the subscription portal.';
+  String get webPortalAccessHint => indonesian
+      ? 'Gunakan browser web hanya untuk mengakses portal langganan (subscription portal).'
+      : 'Use a web browser only to access the subscription portal.';
   String get versionLabel => indonesian ? 'Versi' : 'Version';
   String get startupFailed => indonesian
       ? 'Manufex tidak dapat dimulai. Tutup aplikasi lalu coba lagi.'

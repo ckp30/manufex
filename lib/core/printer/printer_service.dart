@@ -14,11 +14,9 @@ class PrinterService {
   var _permissionsGranted = false;
 
   bool get isSupported =>
-      kIsWeb ||
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.macOS ||
-      defaultTargetPlatform == TargetPlatform.windows;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   Printer? get connectedPrinter => _active;
 
@@ -31,10 +29,6 @@ class PrinterService {
   /// floor sync leaves that screen closed so the debug session stays up.
   Future<bool> ensurePermissions({bool promptToEnable = false}) async {
     if (!isSupported) return false;
-    if (kIsWeb) {
-      _permissionsGranted = true;
-      return true;
-    }
     try {
       if (!_permissionsGranted) {
         final granted = await _printer.checkBluetoothPermissions();

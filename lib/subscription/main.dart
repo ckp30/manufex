@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:manufex/app/router/route_guards.dart';
 import 'package:manufex/app/theme/app_theme.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/subscription/auth_callback.dart';
@@ -10,8 +11,11 @@ import 'package:manufex/subscription/data/subscription_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Web-only subscription portal. The floor app does not start this entry point.
-Future<void> main() async {
+Future<void> main() => runSubscriptionPortal();
+
+Future<void> runSubscriptionPortal() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final blockedAppAccess = isFloorAppPath(Uri.base.path);
   SubscriptionApi? api;
   String? callbackError;
   var emailLinkConfirmed = false;
@@ -41,6 +45,7 @@ Future<void> main() async {
       api: api,
       callbackError: callbackError,
       emailLinkConfirmed: emailLinkConfirmed,
+      blockedAppAccess: blockedAppAccess,
     ),
   );
 }
@@ -50,12 +55,14 @@ class SubscriptionApp extends StatefulWidget {
     required this.api,
     this.callbackError,
     this.emailLinkConfirmed = false,
+    this.blockedAppAccess = false,
     super.key,
   });
 
   final SubscriptionApi? api;
   final String? callbackError;
   final bool emailLinkConfirmed;
+  final bool blockedAppAccess;
 
   @override
   State<SubscriptionApp> createState() => _SubscriptionAppState();
@@ -98,7 +105,17 @@ class _SubscriptionAppState extends State<SubscriptionApp> {
       title: 'Manufex',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: PortalPage(portal: _portal),
+      onGenerateRoute: (settings) {
+        final routeName = settings.name ?? '/';
+        final blocked = widget.blockedAppAccess || isFloorAppPath(routeName);
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (context) => PortalPage(
+            portal: _portal,
+            blockedAppAccess: blocked,
+          ),
+        );
+      },
     );
   }
 }

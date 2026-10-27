@@ -5,7 +5,9 @@ import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:manufex/subscription/data/subscription_api.dart';
+import 'package:manufex/subscription/main.dart';
 import 'package:manufex/subscription/portal_controller.dart';
+import 'package:manufex/subscription/portal_messages.dart';
 import 'package:manufex/subscription/portal_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -228,6 +230,26 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
     expect(find.textContaining('batas pengiriman'), findsOneWidget);
     expect(find.textContaining('manufex.app/download'), findsOneWidget);
+  });
+
+  testWidgets('opening a floor app route on web shows the subscription portal with blocked notice', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const SubscriptionApp(api: null, blockedAppAccess: true),
+    );
+    await tester.pump();
+
+    expect(find.text(webFloorAppBlockedMessage), findsOneWidget);
+    expect(
+      find.textContaining('Kendali produksi, dari hitungan di lantai'),
+      findsOneWidget,
+    );
   });
 }
 
