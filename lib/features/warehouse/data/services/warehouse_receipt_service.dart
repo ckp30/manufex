@@ -10,6 +10,7 @@ import 'package:manufex/features/production/domain/mix_box.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 import 'package:manufex/features/warehouse/domain/entities/warehouse_manifest.dart';
+import 'package:manufex/features/warehouse/domain/warehouse_item_lookup.dart';
 import 'package:uuid/uuid.dart';
 
 class OrderReceiptCheck {
@@ -116,6 +117,44 @@ class WarehouseReceiptService {
         .whereType<WarehouseManifest>()
         .toList();
     rows.sort((a, b) => b.boxNumber.compareTo(a.boxNumber));
+    return rows;
+  }
+
+  /// Units of each product inside a received box.
+  ///
+  /// A mix box is split by its lines. A normal box uses the received count.
+  List<WarehouseBoxContent> receivedContents() {
+    final rows = <WarehouseBoxContent>[];
+    for (final inbound in _inbounds.getAll()) {
+      final box = _boxes.getById(inbound.productionBoxId);
+      if (box == null) continue;
+      final order = _workOrders.getById(box.workOrderId);
+      if (order == null) continue;
+      final lines = MixLines.parse(box.mixLines);
+      if (lines.isEmpty) {
+        rows.add(
+          WarehouseBoxContent(
+            boxId: box.id,
+            code: box.boxNumber,
+            productName: order.productName,
+            quantity: inbound.receivedQuantity,
+          ),
+        );
+        continue;
+      }
+      for (final entry in lines.entries) {
+        final lineOrder = _workOrders.getById(entry.key);
+        if (lineOrder == null || entry.value <= 0) continue;
+        rows.add(
+          WarehouseBoxContent(
+            boxId: box.id,
+            code: box.boxNumber,
+            productName: lineOrder.productName,
+            quantity: entry.value,
+          ),
+        );
+      }
+    }
     return rows;
   }
 

@@ -10,7 +10,6 @@ import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/data/services/company_field_store.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';
 import 'package:manufex/features/bom/domain/bom_models.dart';
-import 'package:manufex/features/bom/genui/formula_genui_panel.dart';
 import 'package:manufex/features/bom/presentation/bom_copy.dart';
 import 'package:manufex/features/bom/presentation/bom_widgets.dart';
 
@@ -151,8 +150,6 @@ class _BomAdminSectionState extends State<BomAdminSection> {
           copy.sectorHint(_sector),
           style: const TextStyle(color: AppColors.textMuted, height: 1.35),
         ),
-        const SizedBox(height: 16),
-        FormulaGenUiPanel(directory: _directory),
         const SizedBox(height: 16),
         _formulas(copy),
       ],

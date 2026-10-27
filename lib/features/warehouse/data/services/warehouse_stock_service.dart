@@ -5,6 +5,7 @@ import 'package:manufex/features/warehouse/data/models/warehouse_invoice_model.d
 import 'package:manufex/features/warehouse/data/models/warehouse_return_model.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_service.dart';
 import 'package:manufex/features/warehouse/domain/entities/warehouse_manifest.dart';
+import 'package:manufex/features/warehouse/domain/warehouse_item_lookup.dart';
 import 'package:uuid/uuid.dart';
 
 class StockSnapshot {
@@ -100,6 +101,76 @@ class WarehouseStockService {
       total += row.receivedQuantity ?? row.expectedQuantity;
     }
     return total;
+  }
+
+  /// Stock of [query], built by reading each box id that still holds it.
+  ///
+  /// [boxIds] are extra ids to read, usually the ones GenUI was told to call.
+  /// A shipped box is skipped. Quantities come from the box record.
+  List<WarehouseItemStock> explain(
+    String query, {
+    List<String> boxIds = const [],
+  }) {
+    final found = searchWarehouseItems(query: query, contents: _onHand());
+    final names = found.map((item) => item.productName).toList(growable: false);
+    final ids = <String>{
+      for (final item in found) ...item.boxes.map((box) => box.boxId),
+      ...boxIds,
+    };
+    final grouped = <String, List<WarehouseBoxHolding>>{};
+    final labels = <String, String>{};
+    for (final id in ids) {
+      for (final name in names) {
+        final holding = readBox(boxId: id, productName: name);
+        if (holding == null) continue;
+        final key = warehouseNameKey(name);
+        labels.putIfAbsent(key, () => name);
+        final boxes = grouped.putIfAbsent(key, () => []);
+        if (boxes.every((box) => box.boxId != holding.boxId)) {
+          boxes.add(holding);
+        }
+      }
+    }
+    final items = [
+      for (final entry in grouped.entries)
+        WarehouseItemStock(
+          productName: labels[entry.key]!,
+          boxes: [...entry.value]..sort((a, b) => a.code.compareTo(b.code)),
+        ),
+    ];
+    items.sort(
+      (a, b) =>
+          a.productName.toLowerCase().compareTo(b.productName.toLowerCase()),
+    );
+    return items;
+  }
+
+  /// Reads one box id and returns the quantity of [productName] still inside.
+  WarehouseBoxHolding? readBox({
+    required String boxId,
+    required String productName,
+  }) {
+    final key = warehouseNameKey(productName);
+    if (key.isEmpty) return null;
+    var quantity = 0;
+    String? code;
+    for (final row in _onHand()) {
+      if (row.boxId != boxId || warehouseNameKey(row.productName) != key) {
+        continue;
+      }
+      quantity += row.quantity;
+      code = row.code;
+    }
+    if (code == null || quantity <= 0) return null;
+    return WarehouseBoxHolding(boxId: boxId, code: code, quantity: quantity);
+  }
+
+  List<WarehouseBoxContent> _onHand() {
+    final shipped = _shippedBoxIds();
+    return [
+      for (final row in _receipts.receivedContents())
+        if (!shipped.contains(row.boxId) && row.quantity > 0) row,
+    ];
   }
 
   void beginOutbound({

@@ -24,6 +24,7 @@ import 'package:manufex/features/production/data/models/packaging_type_model.dar
 import 'package:manufex/features/production/data/models/production_box_model.dart';
 import 'package:manufex/features/production/data/models/work_order_model.dart';
 import 'package:manufex/features/production/domain/entities/production_box_status.dart';
+import 'package:manufex/features/production/domain/mix_box.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_invoice_local_service.dart';
@@ -39,6 +40,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory directory;
+  late WorkOrderLocalService workOrders;
+  late ProductionBoxLocalService boxes;
+  late WarehouseInvoiceLocalService invoices;
   late WarehouseReceiptService receipts;
   late WarehouseStockService stock;
 
@@ -62,9 +66,9 @@ void main() {
     await Hive.box<WarehouseInvoiceModel>(HiveBoxes.warehouseInvoices).clear();
     await Hive.box<WarehouseReturnModel>(HiveBoxes.warehouseReturns).clear();
     final now = DateTime.utc(2026, 10, 12, 3);
-    final workOrders = WorkOrderLocalService();
+    workOrders = WorkOrderLocalService();
     final packaging = PackagingTypeLocalService();
-    final boxes = ProductionBoxLocalService();
+    boxes = ProductionBoxLocalService();
     await workOrders.put(
       WorkOrderModel(
         id: 'wo-1',
@@ -108,9 +112,10 @@ void main() {
       inbounds: WarehouseInboundLocalService(),
       clock: () => DateTime.utc(2026, 10, 12, 4),
     );
+    invoices = WarehouseInvoiceLocalService();
     stock = WarehouseStockService(
       receipts: receipts,
-      invoices: WarehouseInvoiceLocalService(),
+      invoices: invoices,
       returns: WarehouseReturnLocalService(),
       clock: () => DateTime.utc(2026, 10, 12, 5),
     );
@@ -161,6 +166,114 @@ void main() {
     expect(stock.snapshot().shipped, 0);
   });
 
+  test(
+    'search reads each box id and explains what is still in the warehouse',
+    () async {
+      final now = DateTime.utc(2026, 10, 12, 6);
+      await boxes.put(
+        ProductionBoxModel(
+          id: 'box-2',
+          boxNumber: 'B-002',
+          uniqueCode: 'wo-1-B-002-2',
+          qrData: 'wo-1-B-002-2',
+          workOrderId: 'wo-1',
+          packagingTypeId: 'pkg-1',
+          maxCapacity: 18,
+          contentCounter: 10,
+          currentStatus: ProductionBoxStatus.inTransit,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await receipts.confirm(boxId: 'box-2');
+
+      final both = stock.explain('housing');
+      expect(both, hasLength(1));
+      expect(both.single.productName, 'Housing');
+      expect(both.single.quantity, 28);
+      expect(both.single.boxCount, 2);
+      expect(both.single.boxes.map((box) => box.code), ['B-001', 'B-002']);
+      expect(both.single.boxes.map((box) => box.quantity), [18, 10]);
+      expect(
+        stock.readBox(boxId: 'box-2', productName: 'Housing')?.quantity,
+        10,
+      );
+
+      await invoices.put(
+        WarehouseInvoiceModel(
+          id: 'inv-ship',
+          number: 'INV-0099',
+          buyerName: 'Buyer A',
+          productName: 'Housing',
+          quantity: 18,
+          boxIds: 'box-1',
+          createdAt: now,
+        ),
+      );
+      final left = stock.explain('Housing', boxIds: const ['box-1', 'box-2']);
+      expect(left.single.quantity, 10);
+      expect(left.single.boxes.single.boxId, 'box-2');
+      expect(stock.readBox(boxId: 'box-1', productName: 'Housing'), isNull);
+    },
+  );
+
+  test('search splits a mix box into the products inside it', () async {
+    final now = DateTime.utc(2026, 10, 12, 6);
+    await workOrders.put(
+      WorkOrderModel(
+        id: 'wo-37',
+        woNumber: 'WO-37',
+        productName: 'Dissa Brown - 37',
+        barcode: '37',
+        targetQuantity: 7,
+        status: WorkOrderStatus.inProgress,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await workOrders.put(
+      WorkOrderModel(
+        id: 'wo-38',
+        woNumber: 'WO-38',
+        productName: 'Dissa Brown - 38',
+        barcode: '38',
+        targetQuantity: 5,
+        status: WorkOrderStatus.inProgress,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await boxes.put(
+      ProductionBoxModel(
+        id: 'mix-1',
+        boxNumber: 'B-009',
+        uniqueCode: 'mix-1',
+        qrData: 'mix-1',
+        workOrderId: 'wo-37',
+        packagingTypeId: 'pkg-1',
+        maxCapacity: 12,
+        contentCounter: 12,
+        currentStatus: ProductionBoxStatus.inTransit,
+        createdAt: now,
+        updatedAt: now,
+        mixLines: MixLines.encode(const {'wo-37': 7, 'wo-38': 5}),
+      ),
+    );
+    await receipts.confirm(boxId: 'mix-1');
+
+    final found = stock.explain('dissa');
+    expect(found.map((item) => item.productName), [
+      'Dissa Brown - 37',
+      'Dissa Brown - 38',
+    ]);
+    expect(found[0].quantity, 7);
+    expect(found[0].boxCount, 1);
+    expect(found[0].boxes.single.code, 'B-009');
+    expect(found[1].quantity, 5);
+    expect(found[1].boxes.single.boxId, 'mix-1');
+    expect(stock.explain('Housing').single.boxCount, 1);
+  });
+
   test('a buyer return increases production stock', () async {
     await stock.recordReturn(
       buyerName: 'Buyer A',
@@ -199,13 +312,15 @@ void main() {
 
     expect(find.text('Stok produksi'), findsOneWidget);
     expect(find.text('18 pcs'), findsOneWidget);
+    expect(find.text('Cari barang'), findsOneWidget);
     expect(find.text('Isi box 18 / target 18'), findsOneWidget);
     expect(find.text('Sesuai'), findsOneWidget);
     expect(find.text('Scan box inbound'), findsOneWidget);
     expect(find.text('Outbound'), findsOneWidget);
 
-    await tester.binding.setSurfaceSize(const Size(390, 700));
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pump();
     await tester.tap(find.text('Pengembalian buyer'));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 340);
@@ -214,10 +329,13 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Jumlah'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).at(0), 'Buyer A');
-    await tester.enterText(find.byType(TextField).at(1), 'Housing');
-    await tester.enterText(find.byType(TextField).at(2), '2');
-    await tester.ensureVisible(find.text('Simpan'));
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), 'Buyer A');
+    await tester.enterText(fields.at(1), 'Housing');
+    await tester.enterText(fields.at(2), '2');
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 

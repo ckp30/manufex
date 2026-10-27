@@ -31,30 +31,6 @@ class BomCopy {
       ? 'Belum ada material. Produk jadi dan bahan baku didaftarkan di sini sebelum dipakai resep.'
       : 'No materials yet. Register finished goods and raw materials here before a recipe can use them.';
   String get addFormula => indonesian ? 'Formula baru' : 'New formula';
-  String get formulaAssist => indonesian ? 'Susun dengan bantuan' : 'Draft with help';
-  String get formulaAssistHint => indonesian
-      ? 'Sebut produk katalog dan target produksi. Contoh: work order sepatu 10 pcs.'
-      : 'Name the catalog product and the production target. Example: work order for 10 shoes.';
-  String get formulaAssistNoRecipe => indonesian
-      ? 'Produk katalog ini belum punya formula. Buat resepnya dulu, lalu hitung targetnya.'
-      : 'This catalog product has no formula yet. Create the recipe, then calculate the target.';
-  String get formulaAssistCovered => indonesian
-      ? 'Stok bahan mencukupi target ini.'
-      : 'Material stock covers this target.';
-  String get formulaAssistMissing => indonesian
-      ? 'Kunci Gemini belum diatur. Salin gemini.env.example.json menjadi gemini.env.json, isi kuncinya, lalu jalankan aplikasi dengan berkas itu.'
-      : 'The Gemini key is not set. Copy gemini.env.example.json to gemini.env.json, add the key, then run the app with that file.';
-  String get formulaAssistSend => indonesian ? 'Kirim' : 'Send';
-  String get formulaAssistWaiting => indonesian
-      ? 'Menyusun tampilan formula...'
-      : 'Drafting the formula...';
-  String get formulaAssistInvalid => indonesian
-      ? 'Kode atau satuan di draf ini tidak ada di stok.'
-      : 'A code or unit in this draft is not in stock.';
-
-  String formulaAssistSaved(String code) {
-    return indonesian ? 'Draf $code tersimpan.' : 'Draft $code is saved.';
-  }
   String get addMaterial => indonesian ? 'Tambah stok' : 'Add stock';
   String get editStock => indonesian ? 'Ubah stok' : 'Edit stock';
   String get addUnit => indonesian ? 'Satuan khusus' : 'Custom unit';

@@ -61,11 +61,13 @@ class _QualityScannerPageState extends State<QualityScannerPage> {
 
   Future<void> _submit(String code) async {
     try {
-      await _scans.record(code);
+      final saved = await _scans.record(code);
       if (!mounted) return;
       setState(() {
         _count += 1;
-        _banner = AppStrings.of(context).rejectRecorded;
+        _banner = saved.boxNumber == null
+            ? AppStrings.of(context).rejectRecorded
+            : AppStrings.of(context).rejectPackedInto(saved.boxNumber!);
         _bannerIsError = false;
       });
       unawaited(HapticFeedback.mediumImpact());

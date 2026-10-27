@@ -421,8 +421,15 @@ class SupabaseCrudSync {
       final incoming = _rejectScan(row);
       if (incoming == null) continue;
       final current = scans.getById(incoming.id);
+      final merged = current == null
+          ? incoming
+          : incoming.copyWith(
+              boxNumber: current.boxNumber,
+              qrData: current.qrData,
+              stage: current.stage,
+            );
       if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
-      await scans.put(incoming);
+      await scans.put(merged);
     }
   }
 

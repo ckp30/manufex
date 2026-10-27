@@ -2,7 +2,26 @@ import 'package:hive/hive.dart';
 import 'package:manufex/core/database/hive_boxes.dart';
 import 'package:manufex/core/sync/sync_status.dart';
 
+/// Repair progress of the reject box that holds this unit.
+enum RepairStage {
+  waiting,
+  repairing,
+  repaired;
+
+  static RepairStage fromStorage(String? value) {
+    return switch (value) {
+      'repairing' => RepairStage.repairing,
+      'repaired' => RepairStage.repaired,
+      _ => RepairStage.waiting,
+    };
+  }
+}
+
 /// One rejected unit scanned by quality control.
+///
+/// The same product barcode means "passed" when scanned by a production
+/// operator, and "rejected" when scanned by quality control. Rejected units
+/// are packed into a reject box identified by [boxNumber] and [qrData].
 @HiveType(typeId: HiveTypeIds.rejectScan)
 class RejectScanModel {
   const RejectScanModel({
@@ -12,6 +31,9 @@ class RejectScanModel {
     required this.productName,
     required this.createdAt,
     required this.updatedAt,
+    this.boxNumber,
+    this.qrData,
+    this.stage = RepairStage.waiting,
     this.syncStatus = SyncStatus.pending,
     this.lastSyncedAt,
   });
@@ -33,7 +55,24 @@ class RejectScanModel {
   @HiveField(7)
   final DateTime? lastSyncedAt;
 
+  /// Reject box number, such as RB-001.
+  @HiveField(8)
+  final String? boxNumber;
+
+  @HiveField(9)
+  final RepairStage stage;
+
+  /// Reject QR payload once the box is sealed for repair stock.
+  @HiveField(10)
+  final String? qrData;
+
+  bool get isSealed => qrData != null && qrData!.isNotEmpty;
+
   RejectScanModel copyWith({
+    DateTime? updatedAt,
+    String? boxNumber,
+    String? qrData,
+    RepairStage? stage,
     SyncStatus? syncStatus,
     DateTime? lastSyncedAt,
     bool clearLastSyncedAt = false,
@@ -44,7 +83,10 @@ class RejectScanModel {
       workOrderId: workOrderId,
       productName: productName,
       createdAt: createdAt,
-      updatedAt: updatedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      boxNumber: boxNumber ?? this.boxNumber,
+      qrData: qrData ?? this.qrData,
+      stage: stage ?? this.stage,
       syncStatus: syncStatus ?? this.syncStatus,
       lastSyncedAt: clearLastSyncedAt
           ? null
@@ -62,6 +104,31 @@ class RejectScanModel {
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
   }
+}
+
+/// Summary of one mixed reject box packed by quality control for repair stock.
+class RejectRepairBox {
+  const RejectRepairBox({
+    required this.boxNumber,
+    required this.workOrderId,
+    required this.productName,
+    required this.quantity,
+    required this.stage,
+    required this.updatedAt,
+    this.lines = const [],
+    this.qrData,
+  });
+
+  final String boxNumber;
+  final String workOrderId;
+  final String productName;
+  final int quantity;
+  final RepairStage stage;
+  final DateTime updatedAt;
+  final List<String> lines;
+  final String? qrData;
+
+  bool get isSealed => qrData != null && qrData!.isNotEmpty;
 }
 
 class RejectScanModelAdapter extends TypeAdapter<RejectScanModel> {
@@ -83,13 +150,16 @@ class RejectScanModelAdapter extends TypeAdapter<RejectScanModel> {
       updatedAt: fields[5] as DateTime,
       syncStatus: fields[6] as SyncStatus,
       lastSyncedAt: fields[7] as DateTime?,
+      boxNumber: fields[8] as String?,
+      stage: RepairStage.fromStorage(fields[9] as String?),
+      qrData: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, RejectScanModel obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -105,6 +175,12 @@ class RejectScanModelAdapter extends TypeAdapter<RejectScanModel> {
       ..writeByte(6)
       ..write(obj.syncStatus)
       ..writeByte(7)
-      ..write(obj.lastSyncedAt);
+      ..write(obj.lastSyncedAt)
+      ..writeByte(8)
+      ..write(obj.boxNumber)
+      ..writeByte(9)
+      ..write(obj.stage.name)
+      ..writeByte(10)
+      ..write(obj.qrData);
   }
 }

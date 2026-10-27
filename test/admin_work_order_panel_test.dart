@@ -8,7 +8,7 @@ import 'package:manufex/app/theme/app_theme.dart';
 import 'package:manufex/core/database/hive_boxes.dart';
 import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/error/exceptions.dart';
-import 'package:manufex/features/auth/presentation/widgets/admin_work_order_panel.dart';
+import 'package:manufex/features/admin/presentation/widgets/admin_work_order_panel.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
 import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';

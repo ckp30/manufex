@@ -229,9 +229,50 @@ void main() {
       recorder.record('unknown'),
       throwsA(isA<CacheException>()),
     );
+    await workOrders.put(
+      WorkOrderModel(
+        id: 'wo-2',
+        woNumber: 'WO-1043',
+        productName: 'Bracket',
+        barcode: '8902',
+        targetQuantity: 18,
+        status: WorkOrderStatus.inProgress,
+        createdAt: DateTime.utc(2026, 10, 12, 3),
+        updatedAt: DateTime.utc(2026, 10, 12, 3),
+      ),
+    );
     final saved = await recorder.record('8901');
+    final second = await recorder.record('8902');
     expect(saved.productName, 'Housing');
-    expect(RejectScanLocalService().getAll(), hasLength(1));
+    expect(saved.boxNumber, 'RB-001');
+    expect(second.boxNumber, 'RB-001');
+    expect(saved.isSealed, isFalse);
+    expect(RejectScanLocalService().openBoxes().single.quantity, 2);
+
+    final sealed = await recorder.sealBox('RB-001');
+    expect(sealed.boxNumber, 'RB-001');
+    expect(sealed.productName, 'Campuran');
+    expect(sealed.quantity, 2);
+    expect(sealed.lines, const ['Bracket · 1', 'Housing · 1']);
+    expect(sealed.qrData, 'REJECT-wo-1-RB-001-1791781200000');
+    expect(sealed.stage, RepairStage.waiting);
+    expect(recorder.labelFor(sealed).woNumber, 'Campuran');
+    expect(recorder.labelFor(sealed).detail, const [
+      'Bracket · 1',
+      'Housing · 1',
+    ]);
+
+    final repairing = await recorder.setBoxStage(
+      rawCode: sealed.qrData!,
+      stage: RepairStage.repairing,
+    );
+    expect(repairing.stage, RepairStage.repairing);
+    expect(
+      RejectScanLocalService()
+          .findRepairBox('reject-wo-1-rb-001-1791781200000')!
+          .stage,
+      RepairStage.repairing,
+    );
   });
 }
 

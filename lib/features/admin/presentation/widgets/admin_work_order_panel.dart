@@ -175,8 +175,9 @@ class _WorkOrderTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AppStrings.of(context)
-                          .barcodeTarget(order.barcode, order.targetQuantity),
+                      AppStrings.of(
+                        context,
+                      ).barcodeTarget(order.barcode, order.targetQuantity),
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12,

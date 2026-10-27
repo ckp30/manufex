@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manufex/app/theme/app_theme.dart';
-import 'package:manufex/features/auth/presentation/widgets/admin_shortage_panel.dart';
+import 'package:manufex/features/admin/presentation/widgets/admin_shortage_panel.dart';
 import 'package:manufex/features/production/domain/entities/work_order.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/production/domain/work_order_shortage.dart';

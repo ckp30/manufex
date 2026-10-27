@@ -166,13 +166,6 @@ class _LoginPageState extends State<LoginPage> {
                                   )
                                 : Text(text.signIn),
                           ),
-                          const SizedBox(height: 24),
-                          Text(
-                            text.mockAccounts,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                         ],
                       ),
                     ),

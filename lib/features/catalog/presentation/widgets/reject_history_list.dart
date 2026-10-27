@@ -45,7 +45,11 @@ class RejectHistoryList extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 child: ListTile(
                   title: Text(scan.productName),
-                  subtitle: Text(dateFormat.format(scan.createdAt.toLocal())),
+                  subtitle: Text(
+                    scan.boxNumber == null
+                        ? dateFormat.format(scan.createdAt.toLocal())
+                        : '${scan.boxNumber} · ${dateFormat.format(scan.createdAt.toLocal())}',
+                  ),
                   trailing: Text(
                     text.oneReject,
                     style: const TextStyle(

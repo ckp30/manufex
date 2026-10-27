@@ -98,19 +98,6 @@ class AppStrings {
       indonesian ? 'Tampilkan kata sandi' : 'Show password';
   String get hidePassword =>
       indonesian ? 'Sembunyikan kata sandi' : 'Hide password';
-  String get mockAccounts => indonesian
-      ? 'Akun percobaan\n'
-            'operator / operator123  → Lini produksi\n'
-            'admin / admin123  → Admin\n'
-            'quality / quality123  → Kendali mutu\n'
-            'warehouse / warehouse123  → Penerimaan gudang\n'
-            'inventory / inventory123  → Stok bahan dan barang perlengkapan'
-      : 'Mock accounts\n'
-            'operator / operator123  → Production Line\n'
-            'admin / admin123  → Admin\n'
-            'quality / quality123  → Quality Control\n'
-            'warehouse / warehouse123  → Warehouse Receipt\n'
-            'inventory / inventory123  → Materials and supplies stock';
   String get accessDenied => indonesian ? 'Akses ditolak' : 'Access denied';
   String get roleCannotOpen => indonesian
       ? 'Peran Anda tidak dapat membuka area ini.'
@@ -392,13 +379,43 @@ class AppStrings {
             : 'Scans of this barcode are rejected.');
 
   String get qualityControl => indonesian ? 'Kendali mutu' : 'Quality control';
-  String get finishedAndReject =>
-      indonesian ? 'Selesai dan reject' : 'Finished and rejected';
+  String get finishedAndReject => 'Quality Control';
   String get finishedAndRejectBody => indonesian
-      ? 'Selesai dihitung produksi. Reject adalah produk yang dipindai di sini.'
-      : 'Finished goods are counted in production. Rejects are the products scanned here.';
+      ? 'Quality Control berperan memisahkan barang lolos dan barang reject. Barang lolos dilanjutkan ke operator produksi untuk dikemas, sedangkan barang reject dipindai di sini ke dalam box campuran reject, dicetakkan QR reject melalui printer thermal, dan dipantau di stok perbaikan.'
+      : 'Quality Control separates passed and rejected goods. Passed goods go to production operators for packing, while rejected goods are scanned here into a mixed reject box, printed with a reject QR on the thermal printer, and tracked in repair stock.';
   String get scanRejectProduct =>
       indonesian ? 'Scan produk reject' : 'Scan rejected product';
+  String get rejectPacking =>
+      indonesian ? 'Box campuran reject' : 'Mixed reject box';
+  String get noOpenRejectBox => indonesian
+      ? 'Belum ada box campuran reject yang sedang diisi.'
+      : 'No mixed reject box is being packed yet.';
+  String get sealRejectBox =>
+      indonesian ? 'Buat & cetak QR reject' : 'Create & print reject QR';
+  String get printRejectQr => indonesian ? 'Cetak QR' : 'Print QR';
+  String get repairStock => indonesian ? 'Stok perbaikan' : 'Repair stock';
+  String get repairStockBody => indonesian
+      ? 'Pindai atau masukkan QR box reject untuk mengubah tahap perbaikan.'
+      : 'Scan or enter the reject box QR to update its repair stage.';
+  String get noRepairBoxesYet => indonesian
+      ? 'Belum ada box di stok perbaikan.'
+      : 'No boxes in repair stock yet.';
+  String get waitingRepair =>
+      indonesian ? 'Menunggu perbaikan' : 'Waiting for repair';
+  String get repairingNow => indonesian ? 'Sedang diperbaiki' : 'In repair';
+  String get repairFinished =>
+      indonesian ? 'Selesai diperbaiki' : 'Repair finished';
+  String get rejectQrLabel =>
+      indonesian ? 'QR atau nomor box reject' : 'Reject QR or box number';
+  String get findRepair => indonesian ? 'Cari' : 'Find';
+  String get startRepair => indonesian ? 'Mulai perbaikan' : 'Start repair';
+  String get finishRepair =>
+      indonesian ? 'Selesai diperbaiki' : 'Finish repair';
+  String get returnToRepairStock =>
+      indonesian ? 'Kembali ke stok' : 'Return to stock';
+  String rejectPackedInto(String boxNumber) => indonesian
+      ? 'Masuk ke box campuran $boxNumber.'
+      : 'Packed into mixed box $boxNumber.';
   String get rejectScans => indonesian ? 'Scan reject' : 'Reject scans';
   String get noRejectsYet => indonesian
       ? 'Belum ada produk reject yang dipindai.'
@@ -410,8 +427,8 @@ class AppStrings {
       indonesian ? 'Scan produk reject' : 'Scan rejected product';
   String rejectCount(int count) => '$count reject';
   String get scanRejectHint => indonesian
-      ? 'Scan barang reject. Satu scan dikirim sebagai 1 reject.'
-      : 'Scan a rejected item. One scan is sent as 1 reject.';
+      ? 'Scan barang reject. Satu scan masuk ke box reject.'
+      : 'Scan a rejected item. One scan goes into the reject box.';
 
   String get exportExcel => indonesian ? 'Ekspor Excel' : 'Export Excel';
   String get totalFinished => indonesian ? 'Total selesai' : 'Total finished';
@@ -429,6 +446,13 @@ class AppStrings {
   String stockMovement(int received, int shipped, int returned) => indonesian
       ? 'Diterima $received · Terkirim $shipped · Kembali $returned'
       : 'Received $received · Shipped $shipped · Returned $returned';
+  String syncState(String status) => switch (status) {
+    'pending' => indonesian ? 'Menunggu' : 'Waiting',
+    'syncing' => indonesian ? 'Mengirim' : 'Sending',
+    'synced' => indonesian ? 'Tersinkron' : 'Synced',
+    'failed' => indonesian ? 'Gagal' : 'Failed',
+    _ => status,
+  };
   String get inbound => 'Inbound';
   String get noReceivedOrders => indonesian
       ? 'Belum ada order yang diterima.'
@@ -445,6 +469,24 @@ class AppStrings {
   String get receipts => indonesian ? 'Penerimaan' : 'Receipts';
   String get noBoxesReceived =>
       indonesian ? 'Belum ada box yang diterima.' : 'No boxes received yet.';
+  String get warehouseSearch => indonesian ? 'Cari barang' : 'Search item';
+  String get warehouseSearchHint =>
+      indonesian ? 'Nama barang di gudang' : 'Item name in the warehouse';
+  String get warehouseSearchAction => indonesian ? 'Cari' : 'Search';
+  String get warehouseSearchWaiting => indonesian
+      ? 'Membaca box di gudang...'
+      : 'Reading the warehouse boxes...';
+  String warehouseItemStock(String name, int quantity) => indonesian
+      ? '$name berjumlah $quantity dalam stok gudang.'
+      : '$name has $quantity in warehouse stock.';
+  String warehouseBoxCount(int count) => indonesian
+      ? 'Barang ini ada di $count box.'
+      : 'This item is in $count ${count == 1 ? 'box' : 'boxes'}.';
+  String warehouseBoxContent(String code, int quantity) =>
+      indonesian ? '$code · isi $quantity' : '$code · $quantity inside';
+  String get warehouseItemMissing => indonesian
+      ? 'Barang itu tidak ada di stok gudang.'
+      : 'That item is not in warehouse stock.';
   String receivedLine(int received, int expected) => indonesian
       ? 'Diterima $received / $expected'
       : 'Received $received / $expected';
@@ -654,6 +696,22 @@ const _phrases = <String, (String, String)>{
   'A reject reason is required.': (
     'Alasan reject wajib diisi.',
     'A reject reason is required.',
+  ),
+  'Reject quantity must be within the received count.': (
+    'Jumlah reject harus di dalam jumlah yang diterima.',
+    'Reject quantity must be within the received count.',
+  ),
+  'Repair code was not found.': (
+    'Kode perbaikan tidak ditemukan.',
+    'Repair code was not found.',
+  ),
+  'Box reject masih kosong.': (
+    'Box reject masih kosong.',
+    'The reject box is still empty.',
+  ),
+  'QR reject tidak ditemukan.': (
+    'QR reject tidak ditemukan.',
+    'Reject QR was not found.',
   ),
 };
 

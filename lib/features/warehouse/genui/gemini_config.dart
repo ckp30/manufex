@@ -1,7 +1,7 @@
-/// Gemini settings for the formula assistant.
+/// Gemini settings for the warehouse search.
 ///
-/// Pass them with `--dart-define-from-file=gemini.env.json`.
-/// Copy `gemini.env.example.json` and put a Gemini API key in it.
+/// Pass them with `--dart-define=GEMINI_API_KEY=...` or
+/// `--dart-define-from-file=gemini.env.json`.
 abstract final class GeminiConfig {
   static const apiKey = String.fromEnvironment('GEMINI_API_KEY');
 

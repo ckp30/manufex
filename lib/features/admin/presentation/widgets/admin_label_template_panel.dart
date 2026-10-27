@@ -74,8 +74,9 @@ class _AdminLabelTemplatePanelState extends State<AdminLabelTemplatePanel> {
     unawaited(sl<SupabaseCrudSync>().sync());
     if (!mounted) return;
     setState(() => _error = null);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text.templateSaved)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(text.templateSaved)));
   }
 
   @override

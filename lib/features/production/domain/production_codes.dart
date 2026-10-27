@@ -23,4 +23,17 @@ abstract final class ProductionCodes {
     if (match == null) return null;
     return int.tryParse(match.group(1)!);
   }
+
+  static String rejectBoxNumber(int sequence) {
+    return 'RB-${sequence.toString().padLeft(3, '0')}';
+  }
+
+  /// QR payload for a reject box entering repair stock.
+  static String rejectQrPayload({
+    required String workOrderId,
+    required String boxNumber,
+    required DateTime at,
+  }) {
+    return 'REJECT-$workOrderId-$boxNumber-${at.toUtc().millisecondsSinceEpoch}';
+  }
 }
