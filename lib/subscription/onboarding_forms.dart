@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/subscription/account_profile.dart';
+import 'package:manufex/subscription/data/subscription_api.dart';
 import 'package:manufex/subscription/portal_controller.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AccountIdentity extends StatelessWidget {
   const AccountIdentity({required this.account, super.key});
@@ -154,6 +156,116 @@ class EmailCodeForm extends StatelessWidget {
           'Kode dikirim ke $email. Buka email itu, lalu salin kodenya ke sini.',
       child: _CodeEntry(portal: portal),
     );
+  }
+}
+
+class EmployeePasswordForm extends StatefulWidget {
+  const EmployeePasswordForm({required this.portal, super.key});
+
+  final PortalController portal;
+
+  @override
+  State<EmployeePasswordForm> createState() => _EmployeePasswordFormState();
+}
+
+class _EmployeePasswordFormState extends State<EmployeePasswordForm> {
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  var _obscure = true;
+  String? _localError;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final portal = widget.portal;
+    if (portal.passwordReady) {
+      return _Step(
+        kicker: 'Langkah 2 · Unduh aplikasi',
+        title: 'Kata sandi siap',
+        body:
+            'Unduh aplikasi Manufex, lalu masuk dengan NIK / nomor induk karyawan dan kata sandi yang baru dibuat.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              onPressed: () => launchUrl(
+                Uri.parse(appDownloadUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: const Text('Unduh aplikasi'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              appDownloadUrl,
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: portal.busy ? null : portal.signOut,
+              child: const Text('Selesai'),
+            ),
+          ],
+        ),
+      );
+    }
+    return _Step(
+      kicker: 'Langkah 1 · Buat kata sandi',
+      title: 'Buat kata sandi baru',
+      body:
+          'Setelah kata sandi tersimpan, unduh aplikasi dari tautan di email atau dari langkah berikutnya.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _password,
+            obscureText: _obscure,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: InputDecoration(
+              labelText: 'Kata sandi baru',
+              suffixIcon: IconButton(
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(
+                  _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirm,
+            obscureText: _obscure,
+            autofillHints: const [AutofillHints.newPassword],
+            decoration: const InputDecoration(labelText: 'Ulangi kata sandi'),
+          ),
+          if (_localError != null) ...[
+            const SizedBox(height: 8),
+            Text(_localError!, style: const TextStyle(color: AppColors.rose)),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: portal.busy ? null : _submit,
+            child: const Text('Simpan kata sandi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    final password = _password.text;
+    final confirm = _confirm.text;
+    if (password != confirm) {
+      setState(() => _localError = 'Kata sandi tidak sama.');
+      return;
+    }
+    setState(() => _localError = null);
+    await widget.portal.setEmployeePassword(password);
   }
 }
 

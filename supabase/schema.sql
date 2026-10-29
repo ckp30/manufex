@@ -1048,6 +1048,7 @@ create table if not exists public.employees (
   email text not null,
   phone text not null,
   app_link_sent_at timestamptz,
+  auth_user_id uuid,
   created_at timestamptz not null default now(),
   constraint employees_number_per_account unique (subscription_account_id, employee_number),
   constraint employees_email_per_account unique (subscription_account_id, email),
@@ -1060,16 +1061,30 @@ create table if not exists public.employees (
   )
 );
 
+alter table public.employees
+  add column if not exists auth_user_id uuid;
+
 alter table public.employees drop constraint if exists employees_role_check;
 alter table public.employees add constraint employees_role_check check (
   role in ('operator', 'warehouse_staff', 'quality_control', 'admin', 'inventory')
 );
 
+alter table public.employees drop constraint if exists employees_auth_user_unique;
+alter table public.employees
+  add constraint employees_auth_user_unique unique (auth_user_id);
+
 create index if not exists employees_account_idx
   on public.employees (subscription_account_id);
 
+create index if not exists employees_number_login_idx
+  on public.employees (lower(btrim(employee_number)));
+
 comment on table public.employees is
   'Employees a subscriber registers. The app download link is emailed after insert.';
+comment on column public.employees.employee_number is
+  'Nomor induk (NIK) used as the floor-app username.';
+comment on column public.employees.auth_user_id is
+  'Supabase Auth user linked after the employee sets a password.';
 
 create or replace function public.employees_enforce_plan_limit()
 returns trigger
@@ -1398,6 +1413,84 @@ create policy employees_own_update
       where auth_user_id = auth.uid()
     )
   );
+
+drop policy if exists employees_self_select on public.employees;
+create policy employees_self_select
+  on public.employees
+  for select
+  to authenticated
+  using (auth_user_id = auth.uid());
+
+-- Resolves a floor login NIK to the Auth email without exposing the employees table to anon.
+create or replace function public.employee_login_by_nik(p_nik text)
+returns table (
+  id uuid,
+  email text,
+  name text,
+  role text,
+  employee_number text
+)
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  if p_nik is null or char_length(btrim(p_nik)) = 0 then
+    return;
+  end if;
+
+  return query
+  select
+    e.id,
+    e.email,
+    e.name,
+    e.role,
+    e.employee_number
+  from public.employees e
+  where lower(btrim(e.employee_number)) = lower(btrim(p_nik))
+  order by e.created_at desc
+  limit 2;
+end;
+$$;
+
+revoke all on function public.employee_login_by_nik(text) from public;
+grant execute on function public.employee_login_by_nik(text) to anon, authenticated;
+
+comment on function public.employee_login_by_nik(text) is
+  'Looks up at most two employee rows for a NIK so the floor app can sign in with email/password.';
+
+-- Links the signed-in Auth user to the employee row after password setup or first login.
+create or replace function public.claim_employee_auth(p_employee_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  caller uuid := auth.uid();
+  caller_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if caller is null then
+    raise exception 'not_signed_in';
+  end if;
+
+  update public.employees
+  set auth_user_id = caller
+  where id = p_employee_id
+    and lower(email) = caller_email
+    and (auth_user_id is null or auth_user_id = caller);
+
+  if not found then
+    raise exception 'employee_claim_failed';
+  end if;
+end;
+$$;
+
+revoke all on function public.claim_employee_auth(uuid) from public;
+grant execute on function public.claim_employee_auth(uuid) to authenticated;
+
+comment on function public.claim_employee_auth(uuid) is
+  'Binds auth.uid() to an employee row when the Auth email matches.';
 
 -- Materials and supplies stock.
 -- stock_units and factor_units use scale 1000000000: 1 displayed unit is 1000000000.

@@ -121,6 +121,9 @@ class _Workspace extends StatelessWidget {
                               PortalStage.employees => _Employees(
                                 portal: portal,
                               ),
+                              PortalStage.setPassword => EmployeePasswordForm(
+                                portal: portal,
+                              ),
                               PortalStage.signedOut => const SizedBox.shrink(),
                             },
                           ],
@@ -359,7 +362,7 @@ class _EmployeesState extends State<_Employees> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Paket ${plan?.name ?? ''}. Tautan aplikasi: $appDownloadUrl',
+              'Paket ${plan?.name ?? ''}. Satu email berisi tautan buat kata sandi, lalu unduh aplikasi: $appDownloadUrl',
               style: const TextStyle(color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),

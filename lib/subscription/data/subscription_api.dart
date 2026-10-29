@@ -12,11 +12,10 @@ const _accountColumns =
     'account_number_hint, card_brand, card_last_four, cardholder_name, '
     'invoice_term_days';
 
-/// Public page opened by the link in the employee email.
-/// Replace it with the store or download address before a public offer.
+/// APK download address included in the employee email.
 const appDownloadUrl = String.fromEnvironment(
   'MANUFEX_APP_URL',
-  defaultValue: 'https://manufex.app/download',
+  defaultValue: 'https://download.manufex.app/manufex_v1.0.0(1).apk',
 );
 
 class EmployeeRecord {
@@ -114,6 +113,10 @@ abstract class SubscriptionGateway {
     required String employeeId,
     required String email,
   });
+
+  Future<void> setEmployeePassword(String password);
+
+  Future<void> claimEmployeeAuth(String employeeId);
 }
 
 class SubscriptionApi implements SubscriptionGateway {
@@ -358,20 +361,25 @@ class SubscriptionApi implements SubscriptionGateway {
     );
   }
 
-  /// Emails the download link through Supabase Auth.
-  ///
-  /// The hosted mailer allows only a few messages per hour. Signup messages
-  /// already use that quota, so this returns the Auth error instead of hiding
-  /// it behind the missing edge function.
+  /// Sends one employee email: password-setup link, then the app download.
   @override
   Future<String?> sendAppLink({
     required String employeeId,
     required String email,
   }) async {
     try {
-      await _emailAppLink(email);
-      await _stampAppLink(employeeId);
-      return null;
+      final response = await _client.functions.invoke(
+        'send-app-link',
+        body: {
+          'employee_id': employeeId,
+          'email': email,
+          if (kIsWeb) 'redirect_to': Uri.base.origin,
+        },
+      );
+      if (response.status >= 200 && response.status < 300) return null;
+      final failure = AppLinkFailure(response.status, response.data);
+      if (appLinkFunctionMissing(failure)) return 'function_not_found';
+      return appLinkErrorText(failure.details);
     } on AuthException catch (error, stackTrace) {
       debugPrint('App link email failed: $error\n$stackTrace');
       return error.message;
@@ -381,33 +389,17 @@ class SubscriptionApi implements SubscriptionGateway {
     }
   }
 
-  Future<void> _emailAppLink(String email) async {
-    try {
-      await _client.auth.signInWithOtp(
-        email: email,
-        emailRedirectTo: appDownloadUrl,
-      );
-    } on AuthException catch (error) {
-      final message = error.message.toLowerCase();
-      if (!kIsWeb || !message.contains('redirect')) rethrow;
-      await _client.auth.signInWithOtp(
-        email: email,
-        emailRedirectTo: Uri.base.origin,
-      );
-    }
+  @override
+  Future<void> setEmployeePassword(String password) {
+    return _client.auth.updateUser(UserAttributes(password: password));
   }
 
-  Future<void> _stampAppLink(String employeeId) async {
-    try {
-      await _client
-          .from('employees')
-          .update({
-            'app_link_sent_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', employeeId);
-    } catch (error, stackTrace) {
-      debugPrint('App link stamp failed: $error\n$stackTrace');
-    }
+  @override
+  Future<void> claimEmployeeAuth(String employeeId) {
+    return _client.rpc(
+      'claim_employee_auth',
+      params: {'p_employee_id': employeeId},
+    );
   }
 }
 

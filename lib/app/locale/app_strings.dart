@@ -32,7 +32,7 @@ class AppStrings {
   String get subscription => indonesian ? 'Langganan' : 'Subscription';
   String get pricingPlans => indonesian ? 'Paket harga' : 'Pricing plans';
   String get feedback => 'Feedback';
-  String get username => indonesian ? 'Nama pengguna' : 'Username';
+  String get username => indonesian ? 'NIK / nomor induk' : 'Employee ID (NIK)';
   String get role => indonesian ? 'Peran' : 'Role';
   String get accountId => indonesian ? 'ID akun' : 'Account ID';
   String get name => indonesian ? 'Nama' : 'Name';
@@ -90,7 +90,7 @@ class AppStrings {
       ? 'Masuk ke lini produksi atau gudang.'
       : 'Sign in to the production or warehouse floor.';
   String get enterUsername =>
-      indonesian ? 'Isi nama pengguna' : 'Enter a username';
+      indonesian ? 'Isi NIK / nomor induk' : 'Enter your employee ID (NIK)';
   String get password => indonesian ? 'Kata sandi' : 'Password';
   String get enterPassword =>
       indonesian ? 'Isi kata sandi' : 'Enter a password';
@@ -549,8 +549,12 @@ class AppStrings {
 
 const _phrases = <String, (String, String)>{
   'Invalid username or password.': (
-    'Nama pengguna atau kata sandi salah.',
-    'Invalid username or password.',
+    'NIK atau kata sandi salah.',
+    'Invalid employee ID or password.',
+  ),
+  'This NIK matches more than one employee. Contact your administrator.': (
+    'NIK ini dipakai lebih dari satu karyawan. Hubungi administrator.',
+    'This NIK matches more than one employee. Contact your administrator.',
   ),
   'Barcode tidak sesuai work order': (
     'Barcode tidak sesuai work order',

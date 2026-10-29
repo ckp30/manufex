@@ -229,7 +229,7 @@ void main() {
       ..employees = [_employee('1')];
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
     expect(find.textContaining('batas pengiriman'), findsOneWidget);
-    expect(find.textContaining('manufex.app/download'), findsOneWidget);
+    expect(find.textContaining('download.manufex.app/manufex_v1.0.0(1).apk'), findsOneWidget);
   });
 
   testWidgets('opening a floor app route on web shows the subscription portal with blocked notice', (
@@ -354,6 +354,12 @@ class _Gateway implements SubscriptionGateway {
     required String employeeId,
     required String email,
   }) async => null;
+
+  @override
+  Future<void> setEmployeePassword(String password) async {}
+
+  @override
+  Future<void> claimEmployeeAuth(String employeeId) async {}
 
   @override
   Future<void> signInWithGoogle() async {}

@@ -38,4 +38,21 @@ void main() {
   test('an ordinary portal address is not a callback', () {
     expect(AuthCallback.tryParse(Uri.parse('https://manufex.app/')), isNull);
   });
+
+  test('invite and recovery callbacks open password setup', () {
+    final invite = AuthCallback.tryParse(
+      Uri.parse(
+        'https://manufex.app/#access_token=token&refresh_token=refresh&type=invite',
+      ),
+    );
+    final recovery = AuthCallback.tryParse(
+      Uri.parse(
+        'https://manufex.app/#access_token=token&refresh_token=refresh&type=recovery',
+      ),
+    );
+
+    expect(isPasswordSetupCallback(invite!), isTrue);
+    expect(isPasswordSetupCallback(recovery!), isTrue);
+    expect(confirmsEmailInbox(invite), isFalse);
+  });
 }

@@ -63,6 +63,18 @@ bool confirmsEmailInbox(AuthCallback callback) {
   return types.contains(callback.type) || _filled(callback.tokenHash);
 }
 
+/// True when the employee opened the password-setup invite or recovery link.
+bool isPasswordSetupCallback(AuthCallback callback) {
+  return callback.type == 'invite' || callback.type == 'recovery';
+}
+
+/// Employee invites carry this flag in user metadata.
+bool isEmployeeAuthUser(User? user) {
+  final meta = user?.userMetadata;
+  if (meta == null) return false;
+  return meta['manufex_employee'] == true;
+}
+
 /// Finishes the email confirmation that Flutter web otherwise drops.
 ///
 /// The browser lands on the portal with `?code=` or `#access_token=`. Flutter

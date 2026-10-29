@@ -3,10 +3,13 @@ const webFloorAppBlockedMessage =
 
 String portalErrorText(String error) {
   if (emailSendLimited(error)) {
-    return 'Karyawan tersimpan. Email belum terkirim karena batas pengiriman Supabase sudah tercapai. Bagikan tautan aplikasi di bawah, atau coba lagi sekitar satu jam lagi.';
+    return 'Karyawan tersimpan. Email belum terkirim karena batas pengiriman sudah tercapai. Bagikan tautan buat kata sandi dan unduh aplikasi secara manual, atau coba lagi nanti.';
   }
   if (error == 'email_failed' || error == 'function_not_found') {
-    return 'Karyawan tersimpan, tetapi email aplikasi belum terkirim.';
+    return 'Karyawan tersimpan, tetapi email akses (kata sandi + unduh aplikasi) belum terkirim.';
+  }
+  if (error == 'mailer_not_configured') {
+    return 'Karyawan tersimpan, tetapi pengirim email belum dikonfigurasi di server.';
   }
   if (error.toLowerCase().contains('redirect')) {
     return 'Karyawan tersimpan, tetapi alamat tujuan email belum diizinkan. Tambahkan alamat itu ke Redirect URLs di Supabase Auth.';

@@ -46,6 +46,7 @@ import 'package:manufex/features/warehouse/data/services/warehouse_receipt_api.d
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_service.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_sync.dart';
 import 'package:manufex/features/auth/data/datasources/auth_mock_ds.dart';
+import 'package:manufex/features/auth/data/datasources/auth_remote_ds.dart';
 import 'package:manufex/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:manufex/features/auth/domain/repositories/auth_repository.dart';
 import 'package:manufex/features/auth/domain/usecases/login.dart';
@@ -221,11 +222,18 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(() => ProductionBloc(floor: sl(), printer: sl()));
 
   sl.registerLazySingleton(AuthMockDataSource.new);
+  sl.registerLazySingleton<AuthRemoteDataSource>(
+    () => SupabaseAuthRemoteDataSource(sl()),
+  );
   sl.registerLazySingleton(
     () => AuthLocalDataSource(tokenStore: sl(), sessionCache: sl()),
   );
   sl.registerLazySingleton<AuthRepository>(
-    () => AuthRepositoryImpl(mockDataSource: sl(), localDataSource: sl()),
+    () => AuthRepositoryImpl(
+      remoteDataSource: sl(),
+      mockDataSource: sl(),
+      localDataSource: sl(),
+    ),
   );
 
   sl.registerLazySingleton(() => Login(sl()));

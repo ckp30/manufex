@@ -3,6 +3,7 @@ import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
 import 'package:manufex/subscription/account_profile.dart';
+import 'package:manufex/subscription/auth_callback.dart';
 import 'package:manufex/subscription/data/subscription_api.dart';
 import 'package:manufex/subscription/employee_limit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,6 +15,7 @@ enum PortalStage {
   paymentMethod,
   choosePlan,
   employees,
+  setPassword,
 }
 
 class PortalController extends ChangeNotifier {
@@ -30,6 +32,8 @@ class PortalController extends ChangeNotifier {
   String? planId;
   List<EmployeeRecord> employees = const [];
   var _emailLinkConfirmed = false;
+  var _passwordSetup = false;
+  var passwordReady = false;
   Future<void>? _codeSend;
   PricingPlan? _pendingPlan;
 
@@ -63,6 +67,14 @@ class PortalController extends ChangeNotifier {
     _emailLinkConfirmed = true;
   }
 
+  void beginPasswordSetup() {
+    _passwordSetup = true;
+    passwordReady = false;
+    stage = PortalStage.setPassword;
+    error = null;
+    notifyListeners();
+  }
+
   Future<void> restore({bool fromSignOut = false}) async {
     if (_api.user == null) {
       if (!fromSignOut && stage != PortalStage.signedOut) return;
@@ -71,6 +83,15 @@ class PortalController extends ChangeNotifier {
       account = null;
       planId = null;
       employees = const [];
+      _passwordSetup = false;
+      passwordReady = false;
+      notifyListeners();
+      return;
+    }
+    if (_passwordSetup || isEmployeeAuthUser(_api.user)) {
+      _passwordSetup = true;
+      stage = PortalStage.setPassword;
+      busy = false;
       notifyListeners();
       return;
     }
@@ -99,6 +120,41 @@ class PortalController extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> setEmployeePassword(String password) async {
+    final value = password.trim();
+    if (value.length < 8) {
+      error = 'Kata sandi minimal 8 karakter.';
+      notifyListeners();
+      return;
+    }
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _api.setEmployeePassword(value);
+      final employeeId = _employeeIdFromUser(_api.user);
+      if (employeeId != null) {
+        try {
+          await _api.claimEmployeeAuth(employeeId);
+        } catch (error, stackTrace) {
+          debugPrint('claim_employee_auth failed: $error\n$stackTrace');
+        }
+      }
+      passwordReady = true;
+      stage = PortalStage.setPassword;
+    } catch (error) {
+      this.error = _failure(error);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  String? _employeeIdFromUser(User? user) {
+    final value = user?.userMetadata?['employee_id'];
+    return value is String && value.isNotEmpty ? value : null;
   }
 
   Future<void> signInWithGoogle() async {
@@ -377,6 +433,8 @@ class PortalController extends ChangeNotifier {
     planId = null;
     employees = const [];
     _emailLinkConfirmed = false;
+    _passwordSetup = false;
+    passwordReady = false;
     _codeSend = null;
     _pendingPlan = null;
     notifyListeners();

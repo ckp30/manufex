@@ -19,6 +19,7 @@ Future<void> runSubscriptionPortal() async {
   SubscriptionApi? api;
   String? callbackError;
   var emailLinkConfirmed = false;
+  var passwordSetup = false;
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(
       url: SupabaseConfig.url,
@@ -38,13 +39,19 @@ Future<void> runSubscriptionPortal() async {
     } catch (error) {
       callbackError = '$error';
     }
-    emailLinkConfirmed = callback != null && confirmsEmailInbox(callback);
+    passwordSetup =
+        callback != null &&
+        (isPasswordSetupCallback(callback) ||
+            isEmployeeAuthUser(Supabase.instance.client.auth.currentUser));
+    emailLinkConfirmed =
+        !passwordSetup && callback != null && confirmsEmailInbox(callback);
   }
   runApp(
     SubscriptionApp(
       api: api,
       callbackError: callbackError,
       emailLinkConfirmed: emailLinkConfirmed,
+      passwordSetup: passwordSetup,
       blockedAppAccess: blockedAppAccess,
     ),
   );
@@ -55,6 +62,7 @@ class SubscriptionApp extends StatefulWidget {
     required this.api,
     this.callbackError,
     this.emailLinkConfirmed = false,
+    this.passwordSetup = false,
     this.blockedAppAccess = false,
     super.key,
   });
@@ -62,6 +70,7 @@ class SubscriptionApp extends StatefulWidget {
   final SubscriptionApi? api;
   final String? callbackError;
   final bool emailLinkConfirmed;
+  final bool passwordSetup;
   final bool blockedAppAccess;
 
   @override
@@ -81,7 +90,11 @@ class _SubscriptionAppState extends State<SubscriptionApp> {
     _portal = portal;
     final callbackError = widget.callbackError;
     if (callbackError != null) portal.showError(callbackError);
-    if (widget.emailLinkConfirmed) portal.acceptEmailLink();
+    if (widget.passwordSetup) {
+      portal.beginPasswordSetup();
+    } else if (widget.emailLinkConfirmed) {
+      portal.acceptEmailLink();
+    }
     _auth = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
         portal.restore(fromSignOut: true);
@@ -89,7 +102,7 @@ class _SubscriptionAppState extends State<SubscriptionApp> {
       }
       if (state.session != null) portal.restore();
     }, onError: (Object error, StackTrace _) => portal.showError(error));
-    portal.restore();
+    if (!widget.passwordSetup) portal.restore();
   }
 
   @override
