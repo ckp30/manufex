@@ -370,6 +370,8 @@ class BomDirectory {
       }
     }
     await _boms.putAll(pending);
+    final sync = _sync;
+    if (sync != null) unawaited(sync.sync());
     return recipe;
   }
 
@@ -390,6 +392,8 @@ class BomDirectory {
         current.copyWith(status: BomStatus.deprecated, updatedAt: _clock()),
       ),
     );
+    final sync = _sync;
+    if (sync != null) unawaited(sync.sync());
   }
 
   Future<BillOfMaterials> revise(String id) async {
@@ -430,6 +434,13 @@ class BomDirectory {
     final current = _boms.getById(id)?.toEntity();
     if (current == null) return;
     if (current.isLocked) throw const CacheException('locked');
+    final sync = _sync;
+    if (sync != null) {
+      final result = await sync.deleteNow(SupabaseTables.billsOfMaterials, id);
+      if (result == RemoteWrite.failed) {
+        throw const CacheException('The server rejected this delete.');
+      }
+    }
     await _boms.deleteById(id);
   }
 

@@ -8,6 +8,7 @@ import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
+import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
 import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
 import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
 import 'package:manufex/features/bom/domain/bom_models.dart';
@@ -35,6 +36,7 @@ void main() {
   late CatalogProductLocalService products;
   late UnitLocalService units;
   late ItemLocalService items;
+  late BomLocalService boms;
   late _MemoryRemote remote;
   late SupabaseCrudSync sync;
   var online = true;
@@ -49,6 +51,7 @@ void main() {
     await Hive.openBox<CatalogProductModel>(HiveBoxes.catalogProducts);
     await Hive.openBox<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure);
     await Hive.openBox<InventoryItemModel>(HiveBoxes.inventoryItems);
+    await Hive.openBox<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials);
   });
 
   setUp(() async {
@@ -59,12 +62,14 @@ void main() {
     await Hive.box<CatalogProductModel>(HiveBoxes.catalogProducts).clear();
     await Hive.box<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure).clear();
     await Hive.box<InventoryItemModel>(HiveBoxes.inventoryItems).clear();
+    await Hive.box<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials).clear();
     workOrders = WorkOrderLocalService();
     packagingTypes = PackagingTypeLocalService();
     boxes = ProductionBoxLocalService();
     products = CatalogProductLocalService();
     units = UnitLocalService();
     items = ItemLocalService();
+    boms = BomLocalService();
     remote = _MemoryRemote();
     sync = SupabaseCrudSync(
       remote: remote,
@@ -74,6 +79,7 @@ void main() {
       products: products,
       units: units,
       items: items,
+      boms: boms,
       isReady: () => true,
       isOnline: () async => online,
     );
@@ -443,6 +449,121 @@ void main() {
       items.getById('22222222-2222-2222-2222-222222222222')!.categoryIndex,
       StockCategory.supplies.index,
     );
+  });
+
+  test('pushes and pulls bill of materials recipes with lines', () async {
+    final now = DateTime.utc(2026, 10, 30, 11);
+    const parentId = '33333333-3333-3333-3333-333333333333';
+    const childId = '44444444-4444-4444-4444-444444444444';
+    const bomId = '55555555-5555-5555-5555-555555555555';
+    await units.put(
+      UnitOfMeasureModel(
+        id: 'pcs',
+        code: 'PCS',
+        nameId: 'Pcs',
+        nameEn: 'Pieces',
+        dimensionIndex: MeasureDimension.count.index,
+        factorUnits: 1000000000,
+        systemDefined: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await items.put(
+      InventoryItemModel(
+        id: parentId,
+        code: 'SARUNG',
+        name: 'Sarung',
+        kindIndex: ItemKind.finished.index,
+        sectorIndex: ManufacturingSector.garment.index,
+        baseUomId: 'pcs',
+        description: '',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await items.put(
+      InventoryItemModel(
+        id: childId,
+        code: 'KULIT',
+        name: 'Kulit',
+        kindIndex: ItemKind.raw.index,
+        sectorIndex: ManufacturingSector.garment.index,
+        baseUomId: 'pcs',
+        description: '',
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await boms.put(
+      BillOfMaterialsModel(
+        id: bomId,
+        code: 'BOM-SARUNG-1',
+        parentItemId: parentId,
+        version: '1',
+        baseQuantityUnits: 1000000000,
+        baseUomId: 'pcs',
+        statusIndex: BomStatus.active.index,
+        notes: 'v1',
+        lines: [
+          BomLineModel(
+            id: '66666666-6666-6666-6666-666666666666',
+            itemId: childId,
+            quantityUnits: 2000000000,
+            uomId: 'pcs',
+            level: 1,
+            scrapUnits: 50000000,
+            phase: 'cut',
+            position: 1,
+          ),
+        ],
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    remote.rows[SupabaseTables.billsOfMaterials] = [
+      {
+        'id': '77777777-7777-7777-7777-777777777777',
+        'code': 'BOM-REMOTE-1',
+        'parent_item_id': parentId,
+        'parent_catalog_id': '',
+        'version': '2',
+        'base_quantity_units': 1000000000,
+        'base_uom_id': 'pcs',
+        'order_quantity_units': null,
+        'order_uom_id': null,
+        'status': 'draft',
+        'notes': '',
+        'lines': [
+          {
+            'id': '88888888-8888-8888-8888-888888888888',
+            'item_id': childId,
+            'quantity_units': 3000000000,
+            'uom_id': 'pcs',
+            'level': 1,
+            'scrap_units': 0,
+            'phase': 'sew',
+            'position': 1,
+          },
+        ],
+        'created_at': now.toIso8601String(),
+        'updated_at': now.toIso8601String(),
+      },
+    ];
+
+    await sync.sync();
+
+    final pushed = remote.upserts.singleWhere((row) => row['id'] == bomId);
+    expect(pushed['table'], SupabaseTables.billsOfMaterials);
+    expect(pushed['status'], 'active');
+    expect(pushed['lines'], isA<List>());
+    expect((pushed['lines'] as List).single['phase'], 'cut');
+    final pulled = boms.getById('77777777-7777-7777-7777-777777777777')!;
+    expect(pulled.code, 'BOM-REMOTE-1');
+    expect(pulled.lines.single.phase, 'sew');
+    expect(pulled.statusIndex, BomStatus.draft.index);
   });
 
   test('keeps a newer local inventory item over an older server row', () async {

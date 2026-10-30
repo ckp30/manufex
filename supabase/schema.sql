@@ -634,7 +634,10 @@ declare
     'warehouse_receipts',
     'reject_scans',
     'warehouse_invoices',
-    'warehouse_returns'
+    'warehouse_returns',
+    'units_of_measure',
+    'inventory_items',
+    'bills_of_materials'
   ];
   rec record;
   tables jsonb := '[]'::jsonb;
@@ -1753,3 +1756,97 @@ create policy inventory_items_delete_floor
   for delete
   to anon, authenticated
   using (true);
+
+-- Bill of materials recipes. Lines stay embedded as jsonb so one row matches
+-- the Hive document the floor app already edits as a whole.
+create table if not exists public.bills_of_materials (
+  id uuid primary key,
+  code text not null,
+  parent_item_id uuid not null references public.inventory_items (id) on update cascade,
+  parent_catalog_id text not null default '',
+  version text not null,
+  base_quantity_units bigint not null,
+  base_uom_id text not null references public.units_of_measure (id) on update cascade,
+  order_quantity_units bigint,
+  order_uom_id text references public.units_of_measure (id) on update cascade,
+  status text not null default 'draft',
+  notes text not null default '',
+  lines jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint bills_of_materials_code_check check (
+    char_length(btrim(code)) > 0 and char_length(code) <= 48
+  ),
+  constraint bills_of_materials_version_check check (
+    char_length(btrim(version)) > 0 and char_length(version) <= 32
+  ),
+  constraint bills_of_materials_base_quantity_positive check (base_quantity_units > 0),
+  constraint bills_of_materials_order_quantity_check check (
+    order_quantity_units is null or order_quantity_units > 0
+  ),
+  constraint bills_of_materials_status_check check (
+    status in ('draft', 'active', 'deprecated')
+  ),
+  constraint bills_of_materials_notes_length check (char_length(notes) <= 500),
+  constraint bills_of_materials_lines_is_array check (jsonb_typeof(lines) = 'array')
+);
+
+create unique index if not exists bills_of_materials_code_upper_idx
+  on public.bills_of_materials (upper(btrim(code)));
+
+create index if not exists bills_of_materials_updated_at_idx
+  on public.bills_of_materials (updated_at, id);
+
+create index if not exists bills_of_materials_parent_item_idx
+  on public.bills_of_materials (parent_item_id);
+
+create index if not exists bills_of_materials_status_idx
+  on public.bills_of_materials (status);
+
+comment on table public.bills_of_materials is
+  'Product formulas. lines is a jsonb array of component rows matching the Hive BOM document.';
+comment on column public.bills_of_materials.lines is
+  'Array of {id, item_id, quantity_units, uom_id, level, scrap_units, phase, position}.';
+comment on column public.bills_of_materials.parent_catalog_id is
+  'Optional catalog product id this recipe finishes. Empty when the parent is inventory-only.';
+
+grant select, insert, update, delete on table public.bills_of_materials to anon, authenticated;
+
+alter table public.bills_of_materials enable row level security;
+
+drop policy if exists bills_of_materials_select_floor on public.bills_of_materials;
+create policy bills_of_materials_select_floor
+  on public.bills_of_materials
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists bills_of_materials_insert_floor on public.bills_of_materials;
+create policy bills_of_materials_insert_floor
+  on public.bills_of_materials
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists bills_of_materials_update_floor on public.bills_of_materials;
+create policy bills_of_materials_update_floor
+  on public.bills_of_materials
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists bills_of_materials_delete_floor on public.bills_of_materials;
+create policy bills_of_materials_delete_floor
+  on public.bills_of_materials
+  for delete
+  to anon, authenticated
+  using (true);
+
+alter table public.bills_of_materials set (
+  fillfactor = 90,
+  autovacuum_vacuum_scale_factor = 0.05,
+  autovacuum_vacuum_threshold = 50,
+  autovacuum_analyze_scale_factor = 0.02,
+  autovacuum_analyze_threshold = 50
+);

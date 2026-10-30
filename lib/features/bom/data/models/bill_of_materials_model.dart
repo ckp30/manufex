@@ -58,6 +58,60 @@ class BomLineModel {
       position: position,
     );
   }
+
+  Map<String, dynamic> toSyncJson() {
+    return {
+      'id': id,
+      'item_id': itemId,
+      'quantity_units': quantityUnits,
+      'uom_id': uomId,
+      'level': level,
+      'scrap_units': scrapUnits,
+      'phase': phase,
+      'position': position,
+    };
+  }
+
+  static BomLineModel? fromSyncJson(Map<String, dynamic> row) {
+    final id = row['id'];
+    final itemId = row['item_id'];
+    final quantityUnits = row['quantity_units'];
+    final uomId = row['uom_id'];
+    final level = row['level'];
+    final scrapUnits = row['scrap_units'];
+    final phase = row['phase'];
+    final position = row['position'];
+    if (id is! String ||
+        itemId is! String ||
+        uomId is! String ||
+        phase is! String) {
+      return null;
+    }
+    final qty = _asInt(quantityUnits);
+    final scrap = _asInt(scrapUnits);
+    final lvl = _asInt(level);
+    final pos = _asInt(position);
+    if (qty == null || scrap == null || lvl == null || pos == null) {
+      return null;
+    }
+    return BomLineModel(
+      id: id,
+      itemId: itemId,
+      quantityUnits: qty,
+      uomId: uomId,
+      level: lvl,
+      scrapUnits: scrap,
+      phase: phase,
+      position: pos,
+    );
+  }
+
+  static int? _asInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
 }
 
 class BomLineModelAdapter extends TypeAdapter<BomLineModel> {
@@ -191,6 +245,26 @@ class BillOfMaterialsModel {
           : ScaledQuantity.fromUnits(orderQuantityUnits!),
       orderUomId: orderUomId,
     );
+  }
+
+  Map<String, dynamic> toSyncJson() {
+    final orderUom = orderUomId.trim();
+    return {
+      'id': id,
+      'code': code,
+      'parent_item_id': parentItemId,
+      'parent_catalog_id': parentCatalogId,
+      'version': version,
+      'base_quantity_units': baseQuantityUnits,
+      'base_uom_id': baseUomId,
+      'order_quantity_units': orderQuantityUnits,
+      'order_uom_id': orderUom.isEmpty ? null : orderUom,
+      'status': BomStatus.values[statusIndex].name,
+      'notes': notes,
+      'lines': [for (final line in lines) line.toSyncJson()],
+      'created_at': createdAt.toUtc().toIso8601String(),
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
   }
 }
 

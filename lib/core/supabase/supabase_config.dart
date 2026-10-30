@@ -21,4 +21,5 @@ abstract final class SupabaseTables {
   static const labelTemplates = 'label_templates';
   static const unitsOfMeasure = 'units_of_measure';
   static const inventoryItems = 'inventory_items';
+  static const billsOfMaterials = 'bills_of_materials';
 }

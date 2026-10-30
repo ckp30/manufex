@@ -106,7 +106,7 @@ Scan unit reject, packing box reject campuran, tahap repair (`waiting` / `repair
 
 ### Inventory (`/inventory`)
 
-Stok bahan/barang, satuan ukur, dan kebutuhan material dari formula BOM. Units dan inventory items ikut sync Supabase; resep BOM masih lokal.
+Stok bahan/barang, satuan ukur, dan kebutuhan material dari formula BOM. Units, inventory items, dan resep BOM ikut sync Supabase.
 
 ## Portal langganan (web)
 
@@ -115,8 +115,7 @@ Modul `lib/subscription/`: Google sign-in, verifikasi email, profil perusahaan, 
 ## Sync & backend
 
 - Lokal: Hive (`syncStatus` pending / syncing / synced / failed).
-- Remote: Supabase Postgres + RLS floor policies; CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure, dan inventory items.
-- BOM recipes masih Hive-only (belum ada tabel server).
+- Remote: Supabase Postgres + RLS floor policies; CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure, inventory items, dan bills of materials (lines sebagai jsonb).
 
 ## Printer label
 
@@ -173,7 +172,6 @@ test/
 
 ## Pengembangan berikutnya
 
-1. Tabel + sync bill of materials.
-2. Perluas role portal di luar `owner` dan tautkan undangan ke peran lantai.
-3. Rollup tracking lintas perangkat (opsional) setelah sync solid.
-4. Harden RLS sebelum production.
+1. Perluas role portal di luar `owner` dan tautkan undangan ke peran lantai.
+2. Rollup tracking lintas perangkat (opsional) setelah sync solid.
+3. Harden RLS sebelum production.

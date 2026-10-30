@@ -7,6 +7,7 @@ import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
+import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
 import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
 import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
 import 'package:manufex/features/bom/domain/bom_models.dart';
@@ -46,6 +47,7 @@ class SupabaseCrudSync {
     RejectScanLocalService? scans,
     UnitLocalService? units,
     ItemLocalService? items,
+    BomLocalService? boms,
     required bool Function() isReady,
     required Future<bool> Function() isOnline,
     SharedPreferences? preferences,
@@ -60,6 +62,7 @@ class SupabaseCrudSync {
        _scans = scans,
        _units = units,
        _items = items,
+       _boms = boms,
        _isReady = isReady,
        _isOnline = isOnline,
        _preferences = preferences,
@@ -75,6 +78,7 @@ class SupabaseCrudSync {
   final RejectScanLocalService? _scans;
   final UnitLocalService? _units;
   final ItemLocalService? _items;
+  final BomLocalService? _boms;
   final bool Function() _isReady;
   final Future<bool> Function() _isOnline;
   final SharedPreferences? _preferences;
@@ -109,6 +113,7 @@ class SupabaseCrudSync {
       await _pullRejectScans();
       await _pullUnits();
       await _pullInventoryItems();
+      await _pullBillsOfMaterials();
       return true;
     } catch (error, stackTrace) {
       debugPrint('Supabase local merge failed: $error\n$stackTrace');
@@ -179,6 +184,10 @@ class SupabaseCrudSync {
           await _pushInventoryItems();
         });
         await _step('inventory pull', _pullInventoryItems);
+        await _step('bom push', () async {
+          await _pushBillsOfMaterials();
+        });
+        await _step('bom pull', _pullBillsOfMaterials);
         await _step('label template', _syncLabelTemplate);
         return true;
       } catch (error, stackTrace) {
@@ -511,6 +520,40 @@ class SupabaseCrudSync {
     }
   }
 
+  Future<bool> _pushBillsOfMaterials() async {
+    final boms = _boms;
+    if (boms == null) return true;
+    var ok = true;
+    for (final bom in boms.getAll()) {
+      try {
+        await _remote.upsert(
+          SupabaseTables.billsOfMaterials,
+          bom.toSyncJson(),
+        );
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase bom push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<void> _pullBillsOfMaterials() async {
+    final boms = _boms;
+    if (boms == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.billsOfMaterials);
+    for (final row in rows) {
+      final incoming = _billOfMaterials(row);
+      if (incoming == null) continue;
+      if (_isPendingDelete(SupabaseTables.billsOfMaterials, incoming.id)) {
+        continue;
+      }
+      final current = boms.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await boms.put(incoming);
+    }
+  }
+
   UnitOfMeasureModel? _unit(Map<String, dynamic> row) {
     final id = row['id'];
     final code = row['code'];
@@ -612,6 +655,72 @@ class SupabaseCrudSync {
   ManufacturingSector? _sector(Object? value) {
     if (value is! String) return null;
     for (final item in ManufacturingSector.values) {
+      if (item.name == value) return item;
+    }
+    return null;
+  }
+
+  BillOfMaterialsModel? _billOfMaterials(Map<String, dynamic> row) {
+    final id = row['id'];
+    final code = row['code'];
+    final parentItemId = row['parent_item_id'];
+    final version = row['version'];
+    final baseUomId = row['base_uom_id'];
+    final status = _bomStatus(row['status']);
+    final baseQuantityUnits = _intOrNull(row['base_quantity_units']);
+    if (id is! String ||
+        code is! String ||
+        parentItemId is! String ||
+        version is! String ||
+        baseUomId is! String ||
+        status == null ||
+        baseQuantityUnits == null ||
+        baseQuantityUnits <= 0) {
+      return null;
+    }
+    final lines = _bomLines(row['lines']);
+    if (lines == null) return null;
+    final updatedAt = _time(row['updated_at']);
+    final orderQuantityUnits = _intOrNull(row['order_quantity_units']);
+    final orderUomId = row['order_uom_id'];
+    return BillOfMaterialsModel(
+      id: id,
+      code: code,
+      parentItemId: parentItemId,
+      version: version,
+      baseQuantityUnits: baseQuantityUnits,
+      baseUomId: baseUomId,
+      statusIndex: status.index,
+      notes: (row['notes'] as String?) ?? '',
+      lines: lines,
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+      parentCatalogId: (row['parent_catalog_id'] as String?) ?? '',
+      orderQuantityUnits: orderQuantityUnits,
+      orderUomId: orderUomId is String ? orderUomId : '',
+    );
+  }
+
+  List<BomLineModel>? _bomLines(Object? value) {
+    if (value == null) return const [];
+    if (value is! List) return null;
+    final lines = <BomLineModel>[];
+    for (final entry in value) {
+      if (entry is! Map) return null;
+      final line = BomLineModel.fromSyncJson(
+        entry.map((key, item) => MapEntry('$key', item)),
+      );
+      if (line == null) return null;
+      lines.add(line);
+    }
+    return lines;
+  }
+
+  BomStatus? _bomStatus(Object? value) {
+    if (value is! String) return null;
+    for (final item in BomStatus.values) {
       if (item.name == value) return item;
     }
     return null;

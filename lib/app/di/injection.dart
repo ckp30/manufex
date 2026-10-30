@@ -92,6 +92,7 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(CatalogProductLocalService.new);
   sl.registerLazySingleton(UnitLocalService.new);
   sl.registerLazySingleton(ItemLocalService.new);
+  sl.registerLazySingleton(BomLocalService.new);
   sl.registerLazySingleton(() => CatalogService(sl(), sync: sl()));
   sl.registerLazySingleton(() => CatalogSeed(sl()));
   sl.registerLazySingleton(ConnectivityService.new);
@@ -112,6 +113,7 @@ Future<void> configureDependencies() async {
       scans: sl(),
       units: sl(),
       items: sl(),
+      boms: sl(),
       preferences: sl(),
       isReady: () => sl<SupabaseGateway>().isReady,
       isOnline: () => sl<ConnectivityService>().isOnline,
@@ -120,7 +122,7 @@ Future<void> configureDependencies() async {
     ),
   );
   sl.registerLazySingleton(
-    () => BomDirectory(units: sl(), items: sl(), sync: sl()),
+    () => BomDirectory(units: sl(), items: sl(), boms: sl(), sync: sl()),
   );
   sl.registerLazySingleton(
     () => DatabaseBloatMaintenance(
