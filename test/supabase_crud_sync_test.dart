@@ -7,6 +7,10 @@ import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
+import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
+import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
+import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
+import 'package:manufex/features/bom/domain/bom_models.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
 import 'package:manufex/features/catalog/data/models/catalog_product_model.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
@@ -29,6 +33,8 @@ void main() {
   late PackagingTypeLocalService packagingTypes;
   late ProductionBoxLocalService boxes;
   late CatalogProductLocalService products;
+  late UnitLocalService units;
+  late ItemLocalService items;
   late _MemoryRemote remote;
   late SupabaseCrudSync sync;
   var online = true;
@@ -41,6 +47,8 @@ void main() {
     await Hive.openBox<PackagingTypeModel>(HiveBoxes.packagingTypes);
     await Hive.openBox<ProductionBoxModel>(HiveBoxes.productionBoxes);
     await Hive.openBox<CatalogProductModel>(HiveBoxes.catalogProducts);
+    await Hive.openBox<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure);
+    await Hive.openBox<InventoryItemModel>(HiveBoxes.inventoryItems);
   });
 
   setUp(() async {
@@ -49,10 +57,14 @@ void main() {
     await Hive.box<PackagingTypeModel>(HiveBoxes.packagingTypes).clear();
     await Hive.box<ProductionBoxModel>(HiveBoxes.productionBoxes).clear();
     await Hive.box<CatalogProductModel>(HiveBoxes.catalogProducts).clear();
+    await Hive.box<UnitOfMeasureModel>(HiveBoxes.unitsOfMeasure).clear();
+    await Hive.box<InventoryItemModel>(HiveBoxes.inventoryItems).clear();
     workOrders = WorkOrderLocalService();
     packagingTypes = PackagingTypeLocalService();
     boxes = ProductionBoxLocalService();
     products = CatalogProductLocalService();
+    units = UnitLocalService();
+    items = ItemLocalService();
     remote = _MemoryRemote();
     sync = SupabaseCrudSync(
       remote: remote,
@@ -60,6 +72,8 @@ void main() {
       packagingTypes: packagingTypes,
       boxes: boxes,
       products: products,
+      units: units,
+      items: items,
       isReady: () => true,
       isOnline: () async => online,
     );
@@ -363,6 +377,129 @@ void main() {
     expect(stored.currentStatus, ProductionBoxStatus.completed);
     expect(stored.contentCounter, 18);
     expect(stored.createdAt, DateTime.utc(2026, 10, 12, 3));
+  });
+
+  test('pushes and pulls inventory units and stock items', () async {
+    final now = DateTime.utc(2026, 10, 30, 9);
+    await units.put(
+      UnitOfMeasureModel(
+        id: 'pcs',
+        code: 'PCS',
+        nameId: 'Pcs',
+        nameEn: 'Pieces',
+        dimensionIndex: MeasureDimension.count.index,
+        factorUnits: 1000000000,
+        systemDefined: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await items.put(
+      InventoryItemModel(
+        id: '11111111-1111-1111-1111-111111111111',
+        code: 'KULIT',
+        name: 'Kulit',
+        kindIndex: ItemKind.raw.index,
+        categoryIndex: StockCategory.material.index,
+        sectorIndex: ManufacturingSector.garment.index,
+        baseUomId: 'pcs',
+        description: '',
+        active: true,
+        stockUnits: 12000000000,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    remote.rows[SupabaseTables.inventoryItems] = [
+      {
+        'id': '22222222-2222-2222-2222-222222222222',
+        'code': 'BENANG',
+        'name': 'Benang',
+        'kind': 'raw',
+        'category': 'supplies',
+        'sector': 'garment',
+        'base_uom_id': 'pcs',
+        'description': 'roll',
+        'active': true,
+        'stock_units': 5000000000,
+        'created_at': now.toIso8601String(),
+        'updated_at': now.toIso8601String(),
+      },
+    ];
+
+    await sync.sync();
+
+    final unitPush = remote.upserts.singleWhere((row) => row['id'] == 'pcs');
+    expect(unitPush['table'], SupabaseTables.unitsOfMeasure);
+    expect(unitPush['dimension'], 'count');
+    final itemPush = remote.upserts.singleWhere(
+      (row) => row['id'] == '11111111-1111-1111-1111-111111111111',
+    );
+    expect(itemPush['table'], SupabaseTables.inventoryItems);
+    expect(itemPush['code'], 'KULIT');
+    expect(itemPush['stock_units'], 12000000000);
+    expect(items.getById('22222222-2222-2222-2222-222222222222')!.name, 'Benang');
+    expect(
+      items.getById('22222222-2222-2222-2222-222222222222')!.categoryIndex,
+      StockCategory.supplies.index,
+    );
+  });
+
+  test('keeps a newer local inventory item over an older server row', () async {
+    final older = DateTime.utc(2026, 10, 30, 8);
+    final newer = DateTime.utc(2026, 10, 30, 10);
+    await units.put(
+      UnitOfMeasureModel(
+        id: 'pcs',
+        code: 'PCS',
+        nameId: 'Pcs',
+        nameEn: 'Pieces',
+        dimensionIndex: MeasureDimension.count.index,
+        factorUnits: 1000000000,
+        systemDefined: true,
+        createdAt: older,
+        updatedAt: older,
+      ),
+    );
+    await items.put(
+      InventoryItemModel(
+        id: '11111111-1111-1111-1111-111111111111',
+        code: 'KULIT',
+        name: 'Kulit lokal',
+        kindIndex: ItemKind.raw.index,
+        sectorIndex: ManufacturingSector.garment.index,
+        baseUomId: 'pcs',
+        description: '',
+        active: true,
+        stockUnits: 9000000000,
+        createdAt: older,
+        updatedAt: newer,
+      ),
+    );
+    remote.rows[SupabaseTables.inventoryItems] = [
+      {
+        'id': '11111111-1111-1111-1111-111111111111',
+        'code': 'KULIT',
+        'name': 'Kulit remote',
+        'kind': 'raw',
+        'category': 'material',
+        'sector': 'general',
+        'base_uom_id': 'pcs',
+        'description': '',
+        'active': true,
+        'stock_units': 1000000000,
+        'created_at': older.toIso8601String(),
+        'updated_at': older.toIso8601String(),
+      },
+    ];
+
+    await sync.replaceLocalWithRemote();
+
+    expect(items.getById('11111111-1111-1111-1111-111111111111')!.name, 'Kulit lokal');
+    expect(
+      items.getById('11111111-1111-1111-1111-111111111111')!.stockUnits,
+      9000000000,
+    );
   });
 
   test('pulls a warehouse receipt into hive', () async {

@@ -20,6 +20,7 @@ import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/data/services/company_field_store.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
@@ -89,7 +90,8 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(WarehouseReturnLocalService.new);
   sl.registerLazySingleton(RejectScanLocalService.new);
   sl.registerLazySingleton(CatalogProductLocalService.new);
-  sl.registerLazySingleton(BomDirectory.new);
+  sl.registerLazySingleton(UnitLocalService.new);
+  sl.registerLazySingleton(ItemLocalService.new);
   sl.registerLazySingleton(() => CatalogService(sl(), sync: sl()));
   sl.registerLazySingleton(() => CatalogSeed(sl()));
   sl.registerLazySingleton(ConnectivityService.new);
@@ -108,12 +110,17 @@ Future<void> configureDependencies() async {
       products: sl(),
       inbounds: sl(),
       scans: sl(),
+      units: sl(),
+      items: sl(),
       preferences: sl(),
       isReady: () => sl<SupabaseGateway>().isReady,
       isOnline: () => sl<ConnectivityService>().isOnline,
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
     ),
+  );
+  sl.registerLazySingleton(
+    () => BomDirectory(units: sl(), items: sl(), sync: sl()),
   );
   sl.registerLazySingleton(
     () => DatabaseBloatMaintenance(

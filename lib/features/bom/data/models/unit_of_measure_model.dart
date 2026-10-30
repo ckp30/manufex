@@ -13,6 +13,8 @@ class UnitOfMeasureModel {
     required this.dimensionIndex,
     required this.factorUnits,
     required this.systemDefined,
+    this.createdAt,
+    this.updatedAt,
   });
 
   @HiveField(0)
@@ -29,8 +31,16 @@ class UnitOfMeasureModel {
   final int factorUnits;
   @HiveField(6)
   final bool systemDefined;
+  @HiveField(7)
+  final DateTime? createdAt;
+  @HiveField(8)
+  final DateTime? updatedAt;
 
-  factory UnitOfMeasureModel.fromEntity(UnitOfMeasure entity) {
+  factory UnitOfMeasureModel.fromEntity(
+    UnitOfMeasure entity, {
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
     return UnitOfMeasureModel(
       id: entity.id,
       code: entity.code,
@@ -39,6 +49,8 @@ class UnitOfMeasureModel {
       dimensionIndex: entity.dimension.index,
       factorUnits: entity.factorToBase.units,
       systemDefined: entity.systemDefined,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
     );
   }
 
@@ -52,6 +64,21 @@ class UnitOfMeasureModel {
       factorToBase: ScaledQuantity.fromUnits(factorUnits),
       systemDefined: systemDefined,
     );
+  }
+
+  Map<String, dynamic> toSyncJson() {
+    final stamped = updatedAt ?? createdAt ?? DateTime.now().toUtc();
+    return {
+      'id': id,
+      'code': code,
+      'name_id': nameId,
+      'name_en': nameEn,
+      'dimension': MeasureDimension.values[dimensionIndex].name,
+      'factor_units': factorUnits,
+      'system_defined': systemDefined,
+      'created_at': (createdAt ?? stamped).toUtc().toIso8601String(),
+      'updated_at': stamped.toUtc().toIso8601String(),
+    };
   }
 }
 
@@ -73,13 +100,15 @@ class UnitOfMeasureModelAdapter extends TypeAdapter<UnitOfMeasureModel> {
       dimensionIndex: fields[4] as int,
       factorUnits: fields[5] as int,
       systemDefined: fields[6] as bool,
+      createdAt: fields[7] as DateTime?,
+      updatedAt: fields[8] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, UnitOfMeasureModel obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -93,6 +122,10 @@ class UnitOfMeasureModelAdapter extends TypeAdapter<UnitOfMeasureModel> {
       ..writeByte(5)
       ..write(obj.factorUnits)
       ..writeByte(6)
-      ..write(obj.systemDefined);
+      ..write(obj.systemDefined)
+      ..writeByte(7)
+      ..write(obj.createdAt)
+      ..writeByte(8)
+      ..write(obj.updatedAt);
   }
 }

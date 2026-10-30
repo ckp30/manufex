@@ -78,6 +78,23 @@ class InventoryItemModel {
       updatedAt: updatedAt,
     );
   }
+
+  Map<String, dynamic> toSyncJson() {
+    return {
+      'id': id,
+      'code': code,
+      'name': name,
+      'kind': ItemKind.values[kindIndex].name,
+      'category': StockCategory.values[categoryIndex].name,
+      'sector': ManufacturingSector.values[sectorIndex].name,
+      'base_uom_id': baseUomId,
+      'description': description,
+      'active': active,
+      'stock_units': stockUnits,
+      'created_at': createdAt.toUtc().toIso8601String(),
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
+  }
 }
 
 class InventoryItemModelAdapter extends TypeAdapter<InventoryItemModel> {

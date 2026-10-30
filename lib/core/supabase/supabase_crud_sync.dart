@@ -6,6 +6,10 @@ import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
+import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
+import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
+import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
+import 'package:manufex/features/bom/domain/bom_models.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
@@ -40,6 +44,8 @@ class SupabaseCrudSync {
     required CatalogProductLocalService products,
     WarehouseInboundLocalService? inbounds,
     RejectScanLocalService? scans,
+    UnitLocalService? units,
+    ItemLocalService? items,
     required bool Function() isReady,
     required Future<bool> Function() isOnline,
     SharedPreferences? preferences,
@@ -52,6 +58,8 @@ class SupabaseCrudSync {
        _products = products,
        _inbounds = inbounds,
        _scans = scans,
+       _units = units,
+       _items = items,
        _isReady = isReady,
        _isOnline = isOnline,
        _preferences = preferences,
@@ -65,6 +73,8 @@ class SupabaseCrudSync {
   final CatalogProductLocalService _products;
   final WarehouseInboundLocalService? _inbounds;
   final RejectScanLocalService? _scans;
+  final UnitLocalService? _units;
+  final ItemLocalService? _items;
   final bool Function() _isReady;
   final Future<bool> Function() _isOnline;
   final SharedPreferences? _preferences;
@@ -97,6 +107,8 @@ class SupabaseCrudSync {
       await _pullBoxes();
       await _pullReceipts();
       await _pullRejectScans();
+      await _pullUnits();
+      await _pullInventoryItems();
       return true;
     } catch (error, stackTrace) {
       debugPrint('Supabase local merge failed: $error\n$stackTrace');
@@ -159,6 +171,14 @@ class SupabaseCrudSync {
           await _pushRejectScans();
         });
         await _step('reject pull', _pullRejectScans);
+        await _step('units push', () async {
+          await _pushUnits();
+        });
+        await _step('units pull', _pullUnits);
+        await _step('inventory push', () async {
+          await _pushInventoryItems();
+        });
+        await _step('inventory pull', _pullInventoryItems);
         await _step('label template', _syncLabelTemplate);
         return true;
       } catch (error, stackTrace) {
@@ -424,6 +444,177 @@ class SupabaseCrudSync {
       if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
       await scans.put(incoming);
     }
+  }
+
+  Future<bool> _pushUnits() async {
+    final units = _units;
+    if (units == null) return true;
+    var ok = true;
+    for (final unit in units.getAll()) {
+      try {
+        await _remote.upsert(SupabaseTables.unitsOfMeasure, unit.toSyncJson());
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase units push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<void> _pullUnits() async {
+    final units = _units;
+    if (units == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.unitsOfMeasure);
+    for (final row in rows) {
+      final incoming = _unit(row);
+      if (incoming == null) continue;
+      if (_isPendingDelete(SupabaseTables.unitsOfMeasure, incoming.id)) {
+        continue;
+      }
+      final current = units.getById(incoming.id);
+      final remoteAt = incoming.updatedAt ?? incoming.createdAt;
+      if (remoteAt != null && _keepsLocal(current?.updatedAt, remoteAt)) {
+        continue;
+      }
+      await units.put(incoming);
+    }
+  }
+
+  Future<bool> _pushInventoryItems() async {
+    final items = _items;
+    if (items == null) return true;
+    var ok = true;
+    for (final item in items.getAll()) {
+      try {
+        await _remote.upsert(SupabaseTables.inventoryItems, item.toSyncJson());
+      } catch (error, stackTrace) {
+        ok = false;
+        debugPrint('Supabase inventory push failed: $error\n$stackTrace');
+      }
+    }
+    return ok;
+  }
+
+  Future<void> _pullInventoryItems() async {
+    final items = _items;
+    if (items == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.inventoryItems);
+    for (final row in rows) {
+      final incoming = _inventoryItem(row);
+      if (incoming == null) continue;
+      if (_isPendingDelete(SupabaseTables.inventoryItems, incoming.id)) {
+        continue;
+      }
+      final current = items.getById(incoming.id);
+      if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
+      await items.put(incoming);
+    }
+  }
+
+  UnitOfMeasureModel? _unit(Map<String, dynamic> row) {
+    final id = row['id'];
+    final code = row['code'];
+    final nameId = row['name_id'];
+    final nameEn = row['name_en'];
+    final dimension = _dimension(row['dimension']);
+    final factorUnits = _intOrNull(row['factor_units']);
+    if (id is! String ||
+        code is! String ||
+        nameId is! String ||
+        nameEn is! String ||
+        dimension == null ||
+        factorUnits == null ||
+        factorUnits <= 0) {
+      return null;
+    }
+    final updatedAt = row['updated_at'] == null
+        ? null
+        : _time(row['updated_at']);
+    final createdAt = row['created_at'] == null
+        ? updatedAt
+        : _time(row['created_at']);
+    return UnitOfMeasureModel(
+      id: id,
+      code: code,
+      nameId: nameId,
+      nameEn: nameEn,
+      dimensionIndex: dimension.index,
+      factorUnits: factorUnits,
+      systemDefined: row['system_defined'] == true,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  InventoryItemModel? _inventoryItem(Map<String, dynamic> row) {
+    final id = row['id'];
+    final code = row['code'];
+    final name = row['name'];
+    final kind = _itemKind(row['kind']);
+    final category = _stockCategory(row['category']);
+    final sector = _sector(row['sector']);
+    final baseUomId = row['base_uom_id'];
+    final stockUnits = _intOrNull(row['stock_units']);
+    if (id is! String ||
+        code is! String ||
+        name is! String ||
+        kind == null ||
+        category == null ||
+        sector == null ||
+        baseUomId is! String ||
+        stockUnits == null ||
+        stockUnits < 0) {
+      return null;
+    }
+    final updatedAt = _time(row['updated_at']);
+    return InventoryItemModel(
+      id: id,
+      code: code,
+      name: name,
+      kindIndex: kind.index,
+      categoryIndex: category.index,
+      sectorIndex: sector.index,
+      baseUomId: baseUomId,
+      description: (row['description'] as String?) ?? '',
+      active: row['active'] != false,
+      stockUnits: stockUnits,
+      createdAt: row['created_at'] == null
+          ? updatedAt
+          : _time(row['created_at']),
+      updatedAt: updatedAt,
+    );
+  }
+
+  MeasureDimension? _dimension(Object? value) {
+    if (value is! String) return null;
+    for (final item in MeasureDimension.values) {
+      if (item.name == value) return item;
+    }
+    return null;
+  }
+
+  ItemKind? _itemKind(Object? value) {
+    if (value is! String) return null;
+    for (final item in ItemKind.values) {
+      if (item.name == value) return item;
+    }
+    return null;
+  }
+
+  StockCategory? _stockCategory(Object? value) {
+    if (value is! String) return null;
+    for (final item in StockCategory.values) {
+      if (item.name == value) return item;
+    }
+    return null;
+  }
+
+  ManufacturingSector? _sector(Object? value) {
+    if (value is! String) return null;
+    for (final item in ManufacturingSector.values) {
+      if (item.name == value) return item;
+    }
+    return null;
   }
 
   RejectScanModel? _rejectScan(Map<String, dynamic> row) {

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:manufex/core/error/exceptions.dart';
+import 'package:manufex/core/supabase/supabase_config.dart';
+import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
 import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
@@ -92,17 +94,20 @@ class BomDirectory {
     UnitLocalService? units,
     ItemLocalService? items,
     BomLocalService? boms,
+    SupabaseCrudSync? sync,
     DateTime Function()? clock,
     Uuid? uuid,
   }) : _units = units ?? UnitLocalService(),
        _items = items ?? ItemLocalService(),
        _boms = boms ?? BomLocalService(),
+       _sync = sync,
        _clock = clock ?? DateTime.now,
        _uuid = uuid ?? const Uuid();
 
   final UnitLocalService _units;
   final ItemLocalService _items;
   final BomLocalService _boms;
+  final SupabaseCrudSync? _sync;
   final DateTime Function() _clock;
   final Uuid _uuid;
 
@@ -201,6 +206,8 @@ class BomDirectory {
     if (issues.isNotEmpty) throw CacheException(issues.first.code);
     final factor = input.factor;
     if (factor == null) throw const CacheException('unit_factor_invalid');
+    final now = _clock();
+    final current = input.id == null ? null : _units.getById(input.id!);
     final model = UnitOfMeasureModel(
       id: input.id ?? _uuid.v4(),
       code: input.code.trim().toUpperCase(),
@@ -209,8 +216,12 @@ class BomDirectory {
       dimensionIndex: input.dimension.index,
       factorUnits: factor.units,
       systemDefined: false,
+      createdAt: current?.createdAt ?? now,
+      updatedAt: now,
     );
     await _units.put(model);
+    final sync = _sync;
+    if (sync != null) unawaited(sync.sync());
     return model.toEntity();
   }
 
@@ -219,6 +230,13 @@ class BomDirectory {
     if (current == null) return;
     if (current.systemDefined) throw const CacheException('unit_system');
     if (_unitInUse(id)) throw const CacheException('unit_in_use');
+    final sync = _sync;
+    if (sync != null) {
+      final result = await sync.deleteNow(SupabaseTables.unitsOfMeasure, id);
+      if (result == RemoteWrite.failed) {
+        throw const CacheException('The server rejected this delete.');
+      }
+    }
     await _units.deleteById(id);
   }
 
@@ -259,6 +277,8 @@ class BomDirectory {
       updatedAt: now,
     );
     await _items.put(model);
+    final sync = _sync;
+    if (sync != null) unawaited(sync.sync());
     return model.toEntity();
   }
 
@@ -269,6 +289,13 @@ class BomDirectory {
           recipe.lines.any((line) => line.itemId == id),
     );
     if (used) throw const CacheException('item_in_use');
+    final sync = _sync;
+    if (sync != null) {
+      final result = await sync.deleteNow(SupabaseTables.inventoryItems, id);
+      if (result == RemoteWrite.failed) {
+        throw const CacheException('The server rejected this delete.');
+      }
+    }
     await _items.deleteById(id);
   }
 
