@@ -409,17 +409,52 @@ create table if not exists public.reject_scans (
   barcode text not null,
   work_order_id uuid not null,
   product_name text not null,
+  box_number text,
+  qr_data text,
+  stage text not null default 'waiting',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint reject_scans_barcode_not_blank check (char_length(btrim(barcode)) > 0),
   constraint reject_scans_product_name_not_blank check (char_length(btrim(product_name)) > 0)
 );
 
+alter table public.reject_scans
+  add column if not exists box_number text,
+  add column if not exists qr_data text,
+  add column if not exists stage text not null default 'waiting';
+
+alter table public.reject_scans
+  drop constraint if exists reject_scans_box_number_not_blank;
+alter table public.reject_scans
+  add constraint reject_scans_box_number_not_blank
+  check (box_number is null or char_length(btrim(box_number)) > 0);
+
+alter table public.reject_scans
+  drop constraint if exists reject_scans_qr_data_not_blank;
+alter table public.reject_scans
+  add constraint reject_scans_qr_data_not_blank
+  check (qr_data is null or char_length(btrim(qr_data)) > 0);
+
+alter table public.reject_scans
+  drop constraint if exists reject_scans_stage_check;
+alter table public.reject_scans
+  add constraint reject_scans_stage_check
+  check (stage in ('waiting', 'repairing', 'repaired'));
+
 create index if not exists reject_scans_updated_at_idx
   on public.reject_scans (updated_at);
 
+create index if not exists reject_scans_box_number_idx
+  on public.reject_scans (box_number);
+
 comment on table public.reject_scans is
-  'One row per rejected unit scanned by quality control.';
+  'One row per rejected unit scanned by quality control, including mixed-box packing and repair stage.';
+comment on column public.reject_scans.box_number is
+  'Mixed reject box number such as RB-001. Null until the unit is packed.';
+comment on column public.reject_scans.qr_data is
+  'Reject QR payload after the mixed box is sealed for repair stock.';
+comment on column public.reject_scans.stage is
+  'Repair progress for the sealed reject box that holds this unit.';
 
 create table if not exists public.warehouse_invoices (
   id uuid primary key,
@@ -883,6 +918,7 @@ comment on table public.subscription_accounts is
   'One portal account per Supabase Auth user. Created after Google sign-in.';
 
 alter table public.subscription_accounts
+  add column if not exists role text not null default 'owner',
   add column if not exists display_name text,
   add column if not exists avatar_url text,
   add column if not exists email_code_sent_at timestamptz,
@@ -916,12 +952,22 @@ alter table public.subscription_accounts
 
 comment on column public.subscription_accounts.email_verified_at is
   'Set after the Google account holder confirms the email code. Google sign-in alone does not set it.';
+comment on column public.subscription_accounts.role is
+  'Portal account role. Owner manages billing, company profile, and employee invites.';
 comment on column public.subscription_accounts.card_last_four is
   'Last four digits only. The full card number and CVV are never stored.';
 comment on column public.subscription_accounts.npwp is
-  'Sealed tax id. The portal can read npwp_hint only.';
+  'Sealed tax id. Optional. The portal can read npwp_hint only.';
+comment on column public.subscription_accounts.nib is
+  'Sealed business id. Optional. The portal can read nib_hint only.';
 comment on column public.subscription_accounts.account_number is
   'Sealed bank account. The portal can read account_number_hint only.';
+
+alter table public.subscription_accounts
+  drop constraint if exists subscription_accounts_role_check;
+alter table public.subscription_accounts
+  add constraint subscription_accounts_role_check
+  check (role in ('owner'));
 
 alter table public.subscription_accounts
   drop constraint if exists subscription_accounts_entity_type_check;

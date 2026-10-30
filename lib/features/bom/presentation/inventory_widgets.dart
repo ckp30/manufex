@@ -77,9 +77,11 @@ class InventoryStatCard extends StatelessWidget {
             ),
             child: Icon(icon, color: accent, size: 20),
           ),
-          const Spacer(),
+          const SizedBox(height: 16),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
               letterSpacing: -0.6,
@@ -88,6 +90,8 @@ class InventoryStatCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
@@ -114,15 +118,20 @@ class InventoryStockBadge extends StatelessWidget {
     final quantity = item.stock.format(decimalComma: copy.indonesian);
     final amount = unitCode.isEmpty ? quantity : '$quantity $unitCode';
     final label = out ? copy.outOfStock : '${copy.inStock} · $amount';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
@@ -148,6 +157,7 @@ class InventoryStockTile extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 48,
@@ -172,26 +182,33 @@ class InventoryStockTile extends StatelessWidget {
               children: [
                 Text(
                   item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${item.code}  ·  ${copy.kindLabel(item.kind)}  ·  ${copy.categoryLabel(item.category)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   copy.stockLine(quantity, unitCode),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.mint,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
                 ),
+                const SizedBox(height: 6),
+                InventoryStockBadge(item: item, unitCode: unitCode),
               ],
             ),
           ),
-          InventoryStockBadge(item: item, unitCode: unitCode),
         ],
       ),
     );

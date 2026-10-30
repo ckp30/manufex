@@ -193,16 +193,14 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                 style: const TextStyle(color: AppColors.textMuted),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Text(
-                    copy.stockLine(quantity, unitCode),
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                  const Spacer(),
-                  InventoryStockBadge(item: item, unitCode: unitCode),
-                ],
+              Text(
+                copy.stockLine(quantity, unitCode),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
+              const SizedBox(height: 8),
+              InventoryStockBadge(item: item, unitCode: unitCode),
             ],
           ),
         ),
@@ -217,10 +215,19 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
               Expanded(
                 child: Column(
                   children: [
-                    Text(copy.onHand, style: const TextStyle(color: AppColors.textMuted)),
                     Text(
-                      unitCode.isEmpty ? quantity : '$quantity $unitCode',
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+                      copy.onHand,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        unitCode.isEmpty ? quantity : '$quantity $unitCode',
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ],
                 ),
@@ -242,7 +249,12 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                   children: [
                     Text(copy.code, style: const TextStyle(color: AppColors.textMuted)),
                     const SizedBox(height: 8),
-                    Text(item.code, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      item.code,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       copy.lastChanged,

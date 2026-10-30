@@ -152,11 +152,12 @@ String? companyDraftError(CompanyDraft draft) {
     return 'Pilih bentuk badan usaha.';
   }
   final npwp = digitsOnly(draft.npwp);
-  if (npwp.length < 15 || npwp.length > 16) {
+  if (npwp.isNotEmpty && (npwp.length < 15 || npwp.length > 16)) {
     return 'NPWP harus 15 atau 16 digit.';
   }
-  if (digitsOnly(draft.nib).length != 13) return 'NIB harus 13 digit.';
-  if (draft.address.trim().length < 8) return 'Isi alamat sesuai NPWP.';
+  final nib = digitsOnly(draft.nib);
+  if (nib.isNotEmpty && nib.length != 13) return 'NIB harus 13 digit.';
+  if (draft.address.trim().length < 8) return 'Isi alamat perusahaan.';
   if (draft.city.trim().isEmpty) return 'Isi kota atau kabupaten.';
   if (draft.province.trim().isEmpty) return 'Isi provinsi.';
   if (digitsOnly(draft.postalCode).length != 5) {
@@ -259,10 +260,14 @@ bool _emailOk(String value) {
       !domain.contains(' ');
 }
 
+/// Portal account role. Floor employees use a different role set.
+const portalAccountRoles = <String, String>{'owner': 'Pemilik'};
+
 class AccountRecord {
   const AccountRecord({
     required this.id,
     required this.email,
+    this.role = 'owner',
     this.displayName,
     this.avatarUrl,
     this.emailCodeSentAt,
@@ -292,6 +297,7 @@ class AccountRecord {
 
   final String id;
   final String email;
+  final String role;
   final String? displayName;
   final String? avatarUrl;
   final DateTime? emailCodeSentAt;
@@ -331,10 +337,16 @@ class AccountRecord {
     return email;
   }
 
+  String get roleLabel => portalAccountRoles[role] ?? role;
+
   factory AccountRecord.fromRow(Map<String, dynamic> row) {
+    final role = row['role'] as String?;
     return AccountRecord(
       id: row['id'] as String,
       email: row['email'] as String,
+      role: role != null && portalAccountRoles.containsKey(role)
+          ? role
+          : 'owner',
       displayName: row['display_name'] as String?,
       avatarUrl: row['avatar_url'] as String?,
       emailCodeSentAt: _time(row['email_code_sent_at']),
@@ -375,8 +387,8 @@ class AccountRecord {
     return _copy(
       legalName: company.legalName,
       entityType: company.entityType,
-      npwpHint: sensitiveHint(company.npwp),
-      nibHint: sensitiveHint(company.nib),
+      npwpHint: company.npwp.isEmpty ? null : sensitiveHint(company.npwp),
+      nibHint: company.nib.isEmpty ? null : sensitiveHint(company.nib),
       address: company.address,
       city: company.city,
       province: company.province,
@@ -432,6 +444,7 @@ class AccountRecord {
     return AccountRecord(
       id: id,
       email: email,
+      role: role,
       displayName: displayName,
       avatarUrl: avatarUrl,
       emailCodeSentAt: emailCodeSentAt ?? this.emailCodeSentAt,

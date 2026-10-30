@@ -220,4 +220,38 @@ void main() {
     );
     expect(shoe.code, 'FTW-FG-001');
   });
+
+  test('a saved formula keeps the production quantity', () async {
+    final shoe = await addItem(name: 'Sepatu', kind: ItemKind.finished, uomId: 'pcs');
+    final sole = await addItem(name: 'Sol', kind: ItemKind.raw, uomId: 'pcs');
+    final saved = await directory.saveBom(
+      BomInput(
+        code: 'BOM-FG-001',
+        parentItemId: shoe.id,
+        version: '1.0',
+        baseQuantity: ScaledQuantity.tryParse('1')!,
+        baseUomId: 'pcs',
+        orderQuantity: ScaledQuantity.tryParse('10')!,
+        orderUomId: 'pcs',
+        status: BomStatus.draft,
+        notes: '',
+        lines: [
+          BomLine(
+            id: '',
+            itemId: sole.id,
+            quantity: ScaledQuantity.tryParse('2')!,
+            uomId: 'pcs',
+            level: 1,
+            scrapPercent: ScaledQuantity.zero,
+            phase: '',
+            position: 0,
+          ),
+        ],
+      ),
+    );
+    final stored = directory.bom(saved.id)!;
+    expect(stored.orderQuantity!.format(), '10');
+    expect(stored.orderUomId, 'pcs');
+    expect(stored.baseQuantity.format(), '1');
+  });
 }

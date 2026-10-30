@@ -5,7 +5,7 @@ import 'package:manufex/subscription/account_profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _accountColumns =
-    'id, email, display_name, avatar_url, email_code_sent_at, email_verified_at, '
+    'id, email, role, display_name, avatar_url, email_code_sent_at, email_verified_at, '
     'legal_name, entity_type, npwp_hint, nib_hint, address, city, province, '
     'postal_code, company_phone_hint, billing_email, contact_name, contact_title, '
     'contact_phone_hint, payment_method, bank_name, account_holder, '
@@ -15,7 +15,7 @@ const _accountColumns =
 /// APK download address included in the employee email.
 const appDownloadUrl = String.fromEnvironment(
   'MANUFEX_APP_URL',
-  defaultValue: 'https://download.manufex.app/manufex_v1.0.0(1).apk',
+  defaultValue: 'https://download.manufex.app/Manufex_v1.0.0(1).apk',
 );
 
 class EmployeeRecord {
@@ -180,6 +180,7 @@ class SubscriptionApi implements SubscriptionGateway {
         .insert({
           'auth_user_id': current.id,
           'email': email,
+          'role': 'owner',
           'display_name': name,
           'avatar_url': avatar,
         })
@@ -234,8 +235,8 @@ class SubscriptionApi implements SubscriptionGateway {
         .update({
           'legal_name': company.legalName,
           'entity_type': company.entityType,
-          'npwp': company.npwp,
-          'nib': company.nib,
+          'npwp': company.npwp.isEmpty ? null : company.npwp,
+          'nib': company.nib.isEmpty ? null : company.nib,
           'address': company.address,
           'city': company.city,
           'province': company.province,

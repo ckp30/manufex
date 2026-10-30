@@ -17,6 +17,7 @@ import 'package:manufex/features/bom/presentation/pages/bom_editor_page.dart';
 import 'package:manufex/features/bom/presentation/pages/inventory_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_control_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_scanner_page.dart';
+import 'package:manufex/features/dashboard/presentation/pages/tracking_dashboard_page.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
 import 'package:manufex/features/production/presentation/pages/product_scanner_page.dart';
 import 'package:manufex/features/production/presentation/pages/production_page.dart';
@@ -44,6 +45,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.dashboard,
+        builder: (context, state) => const TrackingDashboardPage(),
       ),
       ShellRoute(
         builder: (context, state, child) {

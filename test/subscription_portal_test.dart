@@ -229,7 +229,7 @@ void main() {
       ..employees = [_employee('1')];
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
     expect(find.textContaining('batas pengiriman'), findsOneWidget);
-    expect(find.textContaining('download.manufex.app/manufex_v1.0.0(1).apk'), findsOneWidget);
+    expect(find.textContaining('download.manufex.app/Manufex_v1.0.0(1).apk'), findsOneWidget);
   });
 
   testWidgets('opening a floor app route on web shows the subscription portal with blocked notice', (

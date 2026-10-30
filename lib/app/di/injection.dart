@@ -30,6 +30,7 @@ import 'package:manufex/features/catalog/data/datasources/reject_scan_local_serv
 import 'package:manufex/features/catalog/data/services/reject_claim_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_scan_service.dart';
 import 'package:manufex/features/auth/data/datasources/auth_local_ds.dart';
+import 'package:manufex/features/dashboard/data/production_tracking_service.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
@@ -180,6 +181,14 @@ Future<void> configureDependencies() async {
       packagingTypes: sl(),
       boxes: sl(),
       sync: sl(),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => ProductionTrackingService(
+      workOrders: sl(),
+      boxes: sl(),
+      rejectScans: sl(),
+      inbounds: sl(),
     ),
   );
   sl.registerLazySingleton(

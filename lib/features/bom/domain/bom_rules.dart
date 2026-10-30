@@ -155,12 +155,24 @@ abstract final class BomRules {
     if (!recipe.baseQuantity.isPositive) {
       issues.add(const BomIssue('base_quantity_invalid'));
     }
+    final production = recipe.orderQuantity;
+    if (production != null && !production.isPositive) {
+      issues.add(const BomIssue('order_quantity_invalid'));
+    }
     final baseUnit = snapshot.unit(recipe.baseUomId);
     final parentUnit = parent == null ? null : snapshot.unit(parent.baseUomId);
     if (recipe.baseUomId.isEmpty || baseUnit == null) {
       issues.add(const BomIssue('base_uom_missing'));
     } else if (parentUnit != null && baseUnit.dimension != parentUnit.dimension) {
       issues.add(const BomIssue('base_uom_mismatch'));
+    }
+    if (recipe.orderUomId.isNotEmpty) {
+      final orderUnit = snapshot.unit(recipe.orderUomId);
+      if (orderUnit == null) {
+        issues.add(const BomIssue('order_uom_missing'));
+      } else if (baseUnit != null && orderUnit.dimension != baseUnit.dimension) {
+        issues.add(const BomIssue('order_uom_mismatch'));
+      }
     }
 
     if (recipe.status == BomStatus.active && recipe.lines.isEmpty) {

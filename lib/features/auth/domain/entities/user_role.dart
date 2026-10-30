@@ -15,7 +15,11 @@ enum UserRole {
     UserRole.inventory => 'inventory',
   };
 
-  String get homePath => switch (this) {
+  /// Post-login landing for every floor role.
+  String get homePath => AppRoutes.dashboard;
+
+  /// Role workspace opened from the tracking dashboard CTA.
+  String get workspacePath => switch (this) {
     UserRole.operator => AppRoutes.production,
     UserRole.warehouseStaff => AppRoutes.warehouse,
     UserRole.qualityControl => AppRoutes.quality,

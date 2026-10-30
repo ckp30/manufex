@@ -93,7 +93,7 @@ const _english = <LegalDocumentKind, LegalDocument>{
       LegalSection(
         heading: 'How long data is kept',
         paragraphs: [
-          'On this device, until you erase device data, uninstall the app, or an administrator clears it. Erasing device data removes the local copy and stops sample records from being recreated on the next launch.',
+          'On this device, until you clear the local cache, uninstall the app, or an administrator clears it. Clearing the cache removes local operational copies; the next sync can refill them. The signed-in session stays until you sign out or uninstall.',
           'Records already stored on the organization server remain until that organization deletes them. There is no self-service account registration, so there is no in-app account to delete. Ask the administrator to close an issued account. Google Play and Apple require in-app account deletion only for apps that let people create accounts.',
         ],
       ),
@@ -101,7 +101,7 @@ const _english = <LegalDocumentKind, LegalDocument>{
         heading: 'Your rights',
         paragraphs: [
           'Where the GDPR, UK GDPR, or UU PDP applies, you can ask the controller for access, correction, deletion, restriction, objection, and a copy of data you provided. You can lodge a complaint with a supervisory authority: a data protection authority in the EEA, the ICO in the UK, or the institution designated under the UU PDP in Indonesia.',
-          'In the app, the profile sheet shows the name, username, and role of the session. Reports can be shared from the device as a copy of operational data. Erase data on this device deletes the local copy and signs you out. It does not delete server records or the issued account.',
+          'In the app, the profile sheet shows the name, username, and role of the session. Reports can be shared from the device as a copy of operational data. Clear cache in Settings removes the local operational cache and keeps you signed in. It does not delete server records or the issued account.',
         ],
       ),
       LegalSection(
@@ -145,7 +145,15 @@ const _english = <LegalDocumentKind, LegalDocument>{
       LegalSection(
         heading: 'Device data',
         paragraphs: [
-          'You can erase the local copy from the profile sheet. Server records and issued accounts are administered by the organization. Read the Privacy Policy for what is stored and which rights apply.',
+          'You can clear the local operational cache from Settings → Storage. Server records and issued accounts are administered by the organization. Read the Privacy Policy for what is stored and which rights apply.',
+        ],
+      ),
+      LegalSection(
+        heading: 'Google Play Protect and device safety',
+        paragraphs: [
+          'Manufex requests only the runtime permissions required for floor operations: Camera to scan production and warehouse barcodes, and Bluetooth to connect to a paired thermal label printer. Permission prompts appear only when you initiate a scan or printer connection.',
+          'The app does not use Accessibility Services, Device Administrator privileges, background location, SMS or call log access, screen overlays, or silent package installation. Release builds are digitally signed with the publisher\'s release certificate, enforce HTTPS/TLS via Android Network Security Config, and disable cleartext traffic.',
+          'If you install an APK outside Google Play, verify that the package comes directly from your organization administrator and leave Google Play Protect enabled on the device.',
         ],
       ),
       LegalSection(
@@ -223,7 +231,7 @@ const _indonesian = <LegalDocumentKind, LegalDocument>{
       LegalSection(
         heading: 'Jangka waktu',
         paragraphs: [
-          'Di perangkat ini, sampai Anda menghapus data perangkat, menghapus pemasangan aplikasi, atau administrator membersihkannya. Menghapus data perangkat menghilangkan salinan lokal dan menghentikan pembuatan ulang data contoh pada peluncuran berikutnya.',
+          'Di perangkat ini, sampai Anda menghapus cache lokal, menghapus pemasangan aplikasi, atau administrator membersihkannya. Menghapus cache menghilangkan salinan operasional lokal; sinkron berikutnya dapat mengisinya lagi. Sesi masuk tetap aktif sampai Anda keluar atau menghapus pemasangan.',
           'Catatan yang sudah tersimpan di server organisasi tetap ada sampai organisasi itu menghapusnya. Tidak ada pendaftaran akun mandiri, jadi tidak ada akun di dalam aplikasi yang dapat dihapus sendiri. Minta administrator untuk menutup akun yang diterbitkan. Google Play dan Apple mewajibkan penghapusan akun di dalam aplikasi hanya bila aplikasi mengizinkan orang membuat akun.',
         ],
       ),
@@ -231,7 +239,7 @@ const _indonesian = <LegalDocumentKind, LegalDocument>{
         heading: 'Hak Anda',
         paragraphs: [
           'Bila GDPR, UK GDPR, atau UU PDP berlaku, Anda dapat meminta pengendali untuk akses, perbaikan, penghapusan, pembatasan, keberatan, dan salinan data yang Anda berikan. Anda dapat mengajukan keluhan kepada otoritas pengawas: otoritas pelindungan data di EEA, ICO di Britania Raya, atau lembaga yang ditunjuk berdasarkan UU PDP di Indonesia.',
-          'Di aplikasi, lembar profil menampilkan nama, nama pengguna, dan peran sesi. Laporan dapat dibagikan dari perangkat sebagai salinan data operasional. Hapus data di perangkat ini menghapus salinan lokal dan mengeluarkan Anda. Tindakan itu tidak menghapus catatan server atau akun yang diterbitkan.',
+          'Di aplikasi, lembar profil menampilkan nama, nama pengguna, dan peran sesi. Laporan dapat dibagikan dari perangkat sebagai salinan data operasional. Hapus cache di Pengaturan menghapus cache operasional lokal dan tetap membuat Anda masuk. Tindakan itu tidak menghapus catatan server atau akun yang diterbitkan.',
         ],
       ),
       LegalSection(
@@ -275,7 +283,15 @@ const _indonesian = <LegalDocumentKind, LegalDocument>{
       LegalSection(
         heading: 'Data perangkat',
         paragraphs: [
-          'Anda dapat menghapus salinan lokal dari lembar profil. Catatan server dan akun yang diterbitkan dikelola oleh organisasi. Baca Kebijakan Privasi untuk mengetahui data yang disimpan dan hak yang berlaku.',
+          'Anda dapat menghapus cache operasional lokal dari Pengaturan → Penyimpanan. Catatan server dan akun yang diterbitkan dikelola oleh organisasi. Baca Kebijakan Privasi untuk mengetahui data yang disimpan dan hak yang berlaku.',
+        ],
+      ),
+      LegalSection(
+        heading: 'Google Play Protect dan keamanan perangkat',
+        paragraphs: [
+          'Manufex hanya meminta izin waktu jalan (runtime) yang dibutuhkan untuk operasi lini: Kamera untuk memindai barcode produksi dan gudang, serta Bluetooth untuk terhubung ke printer label thermal yang sudah dipasangkan. Permintaan izin hanya muncul saat Anda memulai pemindaian atau menghubungkan printer.',
+          'Aplikasi ini tidak menggunakan Layanan Aksesibilitas (Accessibility Service), hak Administrator Perangkat, lokasi latar belakang, akses SMS atau log panggilan, hamparan layar (overlay), maupun pemasangan paket diam-diam. Build rilis ditandatangani secara digital dengan sertifikat rilis resmi penerbit, mewajibkan HTTPS/TLS melalui konfigurasi keamanan jaringan Android, dan mematikan lalu lintas cleartext.',
+          'Jika Anda memasang berkas APK di luar Google Play, pastikan paket tersebut diperoleh langsung dari administrator organisasi Anda dan tetap aktifkan Google Play Protect di perangkat.',
         ],
       ),
       LegalSection(

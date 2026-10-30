@@ -118,13 +118,13 @@ class _StoragePageState extends State<StoragePage> {
     setState(() => _cacheLabel = formatByteSize(bytes));
   }
 
-  Future<void> _erase(AppStrings text) async {
+  Future<void> _clearCache(AppStrings text) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(text.erase),
-          content: Text(text.eraseBody),
+          title: Text(text.clearCache),
+          content: Text(text.clearCacheBody),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -132,7 +132,7 @@ class _StoragePageState extends State<StoragePage> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(text.erase),
+              child: Text(text.clearCache),
             ),
           ],
         );
@@ -141,19 +141,21 @@ class _StoragePageState extends State<StoragePage> {
     if (confirmed != true || !mounted) return;
     setState(() => _erasing = true);
     try {
-      await sl<DeviceDataEraser>().erase();
+      await sl<DeviceDataEraser>().clearCache();
       await sl<BomDirectory>().ensureStandardUnits();
-      sl<AppLanguage>().reload();
+      await _load();
     } on Object {
       if (!mounted) return;
       setState(() => _erasing = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(text.eraseFailed)));
+          .showSnackBar(SnackBar(content: Text(text.clearCacheFailed)));
       return;
     }
-    if (mounted) {
-      context.read<AuthBloc>().add(const AuthLogoutRequested());
-    }
+    if (!mounted) return;
+    setState(() => _erasing = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text.clearCacheDone)));
   }
 
   @override
@@ -166,9 +168,9 @@ class _StoragePageState extends State<StoragePage> {
         _Fact(label: text.storage, value: _cacheLabel),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _erasing ? null : () => _erase(text),
-          icon: const Icon(Icons.delete_outline),
-          label: Text(text.erase),
+          onPressed: _erasing ? null : () => _clearCache(text),
+          icon: const Icon(Icons.cached_outlined),
+          label: Text(text.clearCache),
         ),
       ],
     );

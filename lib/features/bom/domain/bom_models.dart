@@ -212,6 +212,8 @@ class BillOfMaterials extends Equatable {
     required this.version,
     required this.baseQuantity,
     required this.baseUomId,
+    this.orderQuantity,
+    this.orderUomId = '',
     required this.status,
     required this.notes,
     required this.lines,
@@ -228,6 +230,10 @@ class BillOfMaterials extends Equatable {
   final String version;
   final ScaledQuantity baseQuantity;
   final String baseUomId;
+
+  /// Production quantity on the needs card. Null on recipes saved before it existed.
+  final ScaledQuantity? orderQuantity;
+  final String orderUomId;
   final BomStatus status;
   final String notes;
   final List<BomLine> lines;
@@ -247,6 +253,8 @@ class BillOfMaterials extends Equatable {
     String? version,
     ScaledQuantity? baseQuantity,
     String? baseUomId,
+    ScaledQuantity? orderQuantity,
+    String? orderUomId,
     BomStatus? status,
     String? notes,
     List<BomLine>? lines,
@@ -260,6 +268,8 @@ class BillOfMaterials extends Equatable {
       version: version ?? this.version,
       baseQuantity: baseQuantity ?? this.baseQuantity,
       baseUomId: baseUomId ?? this.baseUomId,
+      orderQuantity: orderQuantity ?? this.orderQuantity,
+      orderUomId: orderUomId ?? this.orderUomId,
       status: status ?? this.status,
       notes: notes ?? this.notes,
       lines: lines ?? this.lines,
@@ -277,6 +287,8 @@ class BillOfMaterials extends Equatable {
     version,
     baseQuantity,
     baseUomId,
+    orderQuantity,
+    orderUomId,
     status,
     notes,
     lines,

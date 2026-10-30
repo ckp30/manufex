@@ -49,15 +49,42 @@ class AccountIdentity extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              if (named)
-                Text(
-                  account.email,
-                  style: const TextStyle(color: AppColors.textMuted),
-                ),
+              const SizedBox(height: 2),
+              Text(
+                named ? '${account.roleLabel} · ${account.email}' : account.roleLabel,
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
             ],
           ),
         ),
+        _RoleBadge(label: account.roleLabel),
       ],
+    );
+  }
+}
+
+class _RoleBadge extends StatelessWidget {
+  const _RoleBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.mintDim,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.mint,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
@@ -82,12 +109,20 @@ class ProfileIcon extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem<void>(
           enabled: false,
-          height: named ? 64 : 48,
+          height: named ? 72 : 56,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(
+                account.roleLabel,
+                style: const TextStyle(
+                  color: AppColors.mint,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               if (named)
                 Text(
                   account.email,
@@ -395,7 +430,7 @@ class _CompanyProfileFormState extends State<CompanyProfileForm> {
     return _Step(
       kicker: 'Informasi akun',
       title: 'Lengkapi informasi akun',
-      body: 'Nama hukum dan alamat dipakai untuk penagihan. NPWP, NIB, dan telepon dikunci di server dan tidak dikembalikan ke aplikasi. Manufex tidak pernah meminta data ini lewat email atau chat.',
+      body: 'Nama hukum dan alamat dipakai untuk penagihan. NPWP dan NIB opsional. Telepon yang diisi dikunci di server dan tidak dikembalikan ke aplikasi. Manufex tidak pernah meminta data ini lewat email atau chat.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -411,17 +446,17 @@ class _CompanyProfileFormState extends State<CompanyProfileForm> {
           ),
           _field(
             _npwp,
-            'NPWP',
+            'NPWP (opsional)',
             number: true,
             helper: _storedHint('NPWP', account?.npwpHint),
           ),
           _field(
             _nib,
-            'NIB',
+            'NIB (opsional)',
             number: true,
             helper: _storedHint('NIB', account?.nibHint),
           ),
-          _field(_address, 'Alamat sesuai NPWP'),
+          _field(_address, 'Alamat perusahaan'),
           _field(_city, 'Kota atau kabupaten'),
           _field(_province, 'Provinsi'),
           _field(_postalCode, 'Kode pos', number: true),

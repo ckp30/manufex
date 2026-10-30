@@ -176,4 +176,61 @@ void main() {
     );
     expect(find.text('Satuan'), findsNothing);
   });
+
+  testWidgets('stock cards stay inside a narrow screen', (tester) async {
+    await tester.pumpWidget(
+      BlocProvider(
+        create: (_) => AuthBloc(
+          login: Login(_QuietAuth()),
+          logout: Logout(_QuietAuth()),
+          restoreSession: RestoreSession(_QuietAuth()),
+        ),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) {
+            return AppStringsHost(
+              strings: const AppStrings(true),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: Center(
+            child: SizedBox(
+              width: 320,
+              height: 560,
+              child: InventoryPage(directory: directory),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.text('Katalog'));
+    await _settle(tester);
+    final catalog = find.byKey(const Key('inventory-catalog'));
+    expect(
+      find.descendant(of: catalog, matching: find.text('Sarung tangan')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: catalog, matching: find.text('Stok 4 PCS')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: catalog, matching: find.text('Sarung tangan')),
+    );
+    await _settle(tester);
+    expect(find.text('Rincian stok'), findsOneWidget);
+    expect(find.text('4 PCS'), findsOneWidget);
+    expect(find.text('Barang perlengkapan'), findsWidgets);
+  });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var frame = 0; frame < 8; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    final error = tester.takeException();
+    if (error != null) fail('frame $frame: $error');
+  }
 }

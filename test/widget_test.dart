@@ -13,12 +13,15 @@ void main() {
     expect(UserRole.qualityControl.storageValue, 'quality_control');
     expect(UserRole.admin.storageValue, 'admin');
     expect(UserRole.inventory.storageValue, 'inventory');
-    expect(UserRole.inventory.homePath, AppRoutes.inventory);
-    expect(UserRole.admin.homePath, AppRoutes.catalog);
-    expect(UserRole.qualityControl.homePath, AppRoutes.quality);
+    expect(UserRole.inventory.homePath, AppRoutes.dashboard);
+    expect(UserRole.inventory.workspacePath, AppRoutes.inventory);
+    expect(UserRole.admin.homePath, AppRoutes.dashboard);
+    expect(UserRole.admin.workspacePath, AppRoutes.catalog);
+    expect(UserRole.qualityControl.homePath, AppRoutes.dashboard);
+    expect(UserRole.qualityControl.workspacePath, AppRoutes.quality);
   });
 
-  test('operators are sent to production and blocked from warehouse', () {
+  test('operators land on dashboard and can open production', () {
     const user = User(
       id: '1',
       name: 'Op',
@@ -27,10 +30,14 @@ void main() {
     );
     const authed = AuthAuthenticated(user);
 
-    expect(homePathFor(user.role), AppRoutes.production);
+    expect(homePathFor(user.role), AppRoutes.dashboard);
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.login),
-      AppRoutes.production,
+      AppRoutes.dashboard,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.dashboard),
+      isNull,
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.warehouse),
@@ -50,7 +57,7 @@ void main() {
     );
   });
 
-  test('admins manage the product catalog and cannot open the floor', () {
+  test('admins land on dashboard and manage the catalog workspace', () {
     const user = User(
       id: '3',
       name: 'Admin',
@@ -59,10 +66,14 @@ void main() {
     );
     const authed = AuthAuthenticated(user);
 
-    expect(homePathFor(user.role), AppRoutes.catalog);
+    expect(homePathFor(user.role), AppRoutes.dashboard);
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.login),
-      AppRoutes.catalog,
+      AppRoutes.dashboard,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.dashboard),
+      isNull,
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.catalog),
@@ -74,7 +85,7 @@ void main() {
     );
   });
 
-  test('quality control sees selesai and reject and cannot open the floor', () {
+  test('quality control lands on dashboard and opens quality workspace', () {
     const user = User(
       id: '4',
       name: 'QC',
@@ -83,10 +94,10 @@ void main() {
     );
     const authed = AuthAuthenticated(user);
 
-    expect(homePathFor(user.role), AppRoutes.quality);
+    expect(homePathFor(user.role), AppRoutes.dashboard);
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.login),
-      AppRoutes.quality,
+      AppRoutes.dashboard,
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.quality),
@@ -106,7 +117,7 @@ void main() {
     );
   });
 
-  test('inventory keeps material stock and cannot open formulas', () {
+  test('inventory lands on dashboard and keeps material stock', () {
     const user = User(
       id: '5',
       name: 'Inv',
@@ -115,10 +126,10 @@ void main() {
     );
     const authed = AuthAuthenticated(user);
 
-    expect(homePathFor(user.role), AppRoutes.inventory);
+    expect(homePathFor(user.role), AppRoutes.dashboard);
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.login),
-      AppRoutes.inventory,
+      AppRoutes.dashboard,
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.inventory),
@@ -130,7 +141,7 @@ void main() {
     );
   });
 
-  test('warehouse staff are sent to warehouse and blocked from production', () {
+  test('warehouse staff land on dashboard and are blocked from production', () {
     const user = User(
       id: '2',
       name: 'Wh',
@@ -139,7 +150,15 @@ void main() {
     );
     const authed = AuthAuthenticated(user);
 
-    expect(homePathFor(user.role), AppRoutes.warehouse);
+    expect(homePathFor(user.role), AppRoutes.dashboard);
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.login),
+      AppRoutes.dashboard,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.warehouse),
+      isNull,
+    );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.production),
       AppRoutes.unauthorized,
@@ -232,7 +251,7 @@ void main() {
         isWeb: false,
         platform: TargetPlatform.android,
       ),
-      AppRoutes.production,
+      AppRoutes.dashboard,
     );
   });
 }

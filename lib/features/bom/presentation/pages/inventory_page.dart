@@ -97,6 +97,7 @@ class _InventoryPageState extends State<InventoryPage> {
           surfaceTintColor: Colors.transparent,
           shape: const CircularNotchedRectangle(),
           notchMargin: 8,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           height: 72,
           child: Row(
             children: [
@@ -178,6 +179,8 @@ class _NavItem extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: color,
                 fontSize: 11,
@@ -240,54 +243,50 @@ class _Home extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(copy.inventoryLead, style: const TextStyle(color: AppColors.textMuted)),
                 const SizedBox(height: 20),
-                SizedBox(
-                  height: 132,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InventoryStatCard(
-                          label: copy.itemCount,
-                          value: '${items.length}',
-                          icon: Icons.inventory_2_rounded,
-                          accent: AppColors.mint,
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: InventoryStatCard(
+                        label: copy.itemCount,
+                        value: '${items.length}',
+                        icon: Icons.inventory_2_rounded,
+                        accent: AppColors.mint,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InventoryStatCard(
-                          label: copy.outOfStock,
-                          value: '${empty.length}',
-                          icon: Icons.warning_amber_rounded,
-                          accent: AppColors.amber,
-                        ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InventoryStatCard(
+                        label: copy.outOfStock,
+                        value: '${empty.length}',
+                        icon: Icons.warning_amber_rounded,
+                        accent: AppColors.amber,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  height: 132,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InventoryStatCard(
-                          label: copy.categoryLabel(StockCategory.material),
-                          value: '$materials',
-                          icon: Icons.inventory_2_rounded,
-                          accent: AppColors.indigo,
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: InventoryStatCard(
+                        label: copy.categoryLabel(StockCategory.material),
+                        value: '$materials',
+                        icon: Icons.inventory_2_rounded,
+                        accent: AppColors.indigo,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InventoryStatCard(
-                          label: copy.categoryLabel(StockCategory.supplies),
-                          value: '$supplies',
-                          icon: Icons.handyman_rounded,
-                          accent: AppColors.rose,
-                        ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InventoryStatCard(
+                        label: copy.categoryLabel(StockCategory.supplies),
+                        value: '$supplies',
+                        icon: Icons.handyman_rounded,
+                        accent: AppColors.rose,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 InventoryGlassCard(
@@ -432,7 +431,7 @@ class _CatalogState extends State<_Catalog> {
           ),
         ),
         SizedBox(
-          height: 48,
+          height: 56,
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             scrollDirection: Axis.horizontal,
@@ -541,6 +540,7 @@ class _History extends StatelessWidget {
                     return InventoryGlassCard(
                       onTap: () => onOpen(item),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
                             width: 44,
@@ -563,6 +563,8 @@ class _History extends StatelessWidget {
                               children: [
                                 Text(
                                   item.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 4),
@@ -571,17 +573,25 @@ class _History extends StatelessWidget {
                                     item.stock.format(decimalComma: copy.indonesian),
                                     unitCode(item.baseUomId),
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: AppColors.textMuted,
                                     fontSize: 12,
                                   ),
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  formatChangedAt(item.updatedAt, copy.indonesian),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textFaint,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ],
                             ),
-                          ),
-                          Text(
-                            formatChangedAt(item.updatedAt, copy.indonesian),
-                            style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
                           ),
                         ],
                       ),

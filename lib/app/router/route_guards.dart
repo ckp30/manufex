@@ -4,15 +4,16 @@ import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 
 const _allowedByRole = <UserRole, Set<String>>{
-  UserRole.operator: {AppRoutes.production},
-  UserRole.warehouseStaff: {AppRoutes.warehouse},
-  UserRole.qualityControl: {AppRoutes.quality},
-  UserRole.admin: {AppRoutes.catalog},
-  UserRole.inventory: {AppRoutes.inventory},
+  UserRole.operator: {AppRoutes.dashboard, AppRoutes.production},
+  UserRole.warehouseStaff: {AppRoutes.dashboard, AppRoutes.warehouse},
+  UserRole.qualityControl: {AppRoutes.dashboard, AppRoutes.quality},
+  UserRole.admin: {AppRoutes.dashboard, AppRoutes.catalog},
+  UserRole.inventory: {AppRoutes.dashboard, AppRoutes.inventory},
 };
 
 const _floorRootPaths = <String>{
   AppRoutes.login,
+  AppRoutes.dashboard,
   AppRoutes.production,
   AppRoutes.warehouse,
   AppRoutes.inventory,

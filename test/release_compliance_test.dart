@@ -64,9 +64,13 @@ void main() {
       final privacyText = privacy.sections
           .expand((section) => section.paragraphs)
           .join('\n');
+      final termsText = terms.sections
+          .expand((section) => section.paragraphs)
+          .join('\n');
       expect(privacy.title, isNotEmpty);
       expect(terms.sections, isNotEmpty);
       expect(privacyText, contains(AppConstants.privacyNoticeVersion));
+      expect(termsText, contains('Google Play Protect'));
     }
   });
 }

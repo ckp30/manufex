@@ -120,6 +120,8 @@ class BillOfMaterialsModel {
     required this.createdAt,
     required this.updatedAt,
     this.parentCatalogId = '',
+    this.orderQuantityUnits,
+    this.orderUomId = '',
   });
 
   @HiveField(0)
@@ -146,6 +148,10 @@ class BillOfMaterialsModel {
   final DateTime updatedAt;
   @HiveField(11)
   final String parentCatalogId;
+  @HiveField(12)
+  final int? orderQuantityUnits;
+  @HiveField(13)
+  final String orderUomId;
 
   factory BillOfMaterialsModel.fromEntity(BillOfMaterials entity) {
     return BillOfMaterialsModel(
@@ -161,6 +167,8 @@ class BillOfMaterialsModel {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
       parentCatalogId: entity.parentCatalogId,
+      orderQuantityUnits: entity.orderQuantity?.units,
+      orderUomId: entity.orderUomId,
     );
   }
 
@@ -178,6 +186,10 @@ class BillOfMaterialsModel {
       createdAt: createdAt,
       updatedAt: updatedAt,
       parentCatalogId: parentCatalogId,
+      orderQuantity: orderQuantityUnits == null
+          ? null
+          : ScaledQuantity.fromUnits(orderQuantityUnits!),
+      orderUomId: orderUomId,
     );
   }
 }
@@ -206,13 +218,15 @@ class BillOfMaterialsModelAdapter extends TypeAdapter<BillOfMaterialsModel> {
       createdAt: fields[9] as DateTime,
       updatedAt: fields[10] as DateTime,
       parentCatalogId: fields[11] as String? ?? '',
+      orderQuantityUnits: fields[12] as int?,
+      orderUomId: fields[13] as String? ?? '',
     );
   }
 
   @override
   void write(BinaryWriter writer, BillOfMaterialsModel obj) {
     writer
-      ..writeByte(12)
+      ..writeByte(14)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -236,6 +250,10 @@ class BillOfMaterialsModelAdapter extends TypeAdapter<BillOfMaterialsModel> {
       ..writeByte(10)
       ..write(obj.updatedAt)
       ..writeByte(11)
-      ..write(obj.parentCatalogId);
+      ..write(obj.parentCatalogId)
+      ..writeByte(12)
+      ..write(obj.orderQuantityUnits)
+      ..writeByte(13)
+      ..write(obj.orderUomId);
   }
 }

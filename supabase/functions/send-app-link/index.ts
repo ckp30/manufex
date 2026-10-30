@@ -32,7 +32,7 @@ async function send(req: Request): Promise<Response> {
     ''
   const appUrl =
     Deno.env.get('MANUFEX_APP_URL') ??
-    'https://download.manufex.app/manufex_v1.0.0(1).apk'
+    'https://download.manufex.app/Manufex_v1.0.0(1).apk'
   const portalFallback =
     Deno.env.get('MANUFEX_PORTAL_URL') ?? 'https://manufex.app'
   const resendKey = Deno.env.get('RESEND_API_KEY') ?? ''

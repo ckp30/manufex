@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:manufex/app/branding/box_mark.dart';
 import 'package:manufex/app/locale/app_strings.dart';
+import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/core/constants/app_constants.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 
@@ -165,6 +167,22 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                   )
                                 : Text(text.signIn),
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            children: [
+                              TextButton(
+                                onPressed: () =>
+                                    context.push(AppRoutes.privacy),
+                                child: Text(text.privacy),
+                              ),
+                              TextButton(
+                                onPressed: () => context.push(AppRoutes.terms),
+                                child: Text(text.terms),
+                              ),
+                            ],
                           ),
                         ],
                       ),

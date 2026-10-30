@@ -120,12 +120,13 @@ class _BomEditorPageState extends State<BomEditorPage> {
     _code.text = recipe.code;
     _version.text = recipe.version;
     _base.text = recipe.baseQuantity.format();
-    _order.text = recipe.baseQuantity.format();
+    _order.text = (recipe.orderQuantity ?? recipe.baseQuantity).format();
     _notes.text = recipe.notes;
     _parentId = recipe.parentItemId;
     _parentCatalogId = recipe.parentCatalogId;
     _baseUomId = recipe.baseUomId;
-    _orderUomId = recipe.baseUomId;
+    _orderUomId = recipe.orderUomId.isEmpty ? recipe.baseUomId : recipe.orderUomId;
+    _orderTouched = recipe.orderQuantity != null;
     _status = recipe.status;
     _lines = [...recipe.lines];
     _locked = recipe.isLocked;
@@ -182,6 +183,8 @@ class _BomEditorPageState extends State<BomEditorPage> {
       version: _version.text,
       baseQuantity: ScaledQuantity.tryParse(_base.text) ?? ScaledQuantity.zero,
       baseUomId: _baseUomId ?? '',
+      orderQuantity: ScaledQuantity.tryParse(_order.text) ?? ScaledQuantity.zero,
+      orderUomId: _orderUomId ?? _baseUomId ?? '',
       status: _status,
       notes: _notes.text,
       lines: _lines,

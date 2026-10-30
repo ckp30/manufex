@@ -66,6 +66,8 @@ class BomInput {
     required this.version,
     required this.baseQuantity,
     required this.baseUomId,
+    this.orderQuantity,
+    this.orderUomId = '',
     required this.status,
     required this.notes,
     required this.lines,
@@ -78,6 +80,8 @@ class BomInput {
   final String version;
   final ScaledQuantity baseQuantity;
   final String baseUomId;
+  final ScaledQuantity? orderQuantity;
+  final String orderUomId;
   final BomStatus status;
   final String notes;
   final List<BomLine> lines;
@@ -297,6 +301,8 @@ class BomDirectory {
       version: draft.version,
       baseQuantity: draft.baseQuantity,
       baseUomId: draft.baseUomId,
+      orderQuantity: draft.orderQuantity,
+      orderUomId: draft.orderUomId,
       status: draft.status,
       notes: draft.notes,
       lines: [
@@ -372,6 +378,8 @@ class BomDirectory {
       version: nextVersion(source.assemblyId),
       baseQuantity: source.baseQuantity,
       baseUomId: source.baseUomId,
+      orderQuantity: source.orderQuantity,
+      orderUomId: source.orderUomId,
       status: BomStatus.draft,
       notes: source.notes,
       lines: [
@@ -439,6 +447,8 @@ class BomDirectory {
       version: input.version.trim(),
       baseQuantity: input.baseQuantity,
       baseUomId: input.baseUomId,
+      orderQuantity: input.orderQuantity,
+      orderUomId: input.orderUomId,
       status: input.status,
       notes: input.notes.trim(),
       lines: lines,

@@ -1,5 +1,6 @@
 abstract final class AppRoutes {
   static const login = '/login';
+  static const dashboard = '/dashboard';
   static const production = '/production';
   static const productionScan = '/production/scan';
   static const warehouse = '/warehouse';

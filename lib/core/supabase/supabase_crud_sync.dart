@@ -421,15 +421,8 @@ class SupabaseCrudSync {
       final incoming = _rejectScan(row);
       if (incoming == null) continue;
       final current = scans.getById(incoming.id);
-      final merged = current == null
-          ? incoming
-          : incoming.copyWith(
-              boxNumber: current.boxNumber,
-              qrData: current.qrData,
-              stage: current.stage,
-            );
       if (_keepsLocal(current?.updatedAt, incoming.updatedAt)) continue;
-      await scans.put(merged);
+      await scans.put(incoming);
     }
   }
 
@@ -445,11 +438,20 @@ class SupabaseCrudSync {
       return null;
     }
     final updatedAt = _time(row['updated_at']);
+    final boxNumber = row['box_number'];
+    final qrData = row['qr_data'];
     return RejectScanModel(
       id: id,
       barcode: barcode,
       workOrderId: workOrderId,
       productName: productName,
+      boxNumber: boxNumber is String && boxNumber.trim().isNotEmpty
+          ? boxNumber.trim()
+          : null,
+      qrData: qrData is String && qrData.trim().isNotEmpty
+          ? qrData.trim()
+          : null,
+      stage: RepairStage.fromStorage(row['stage'] as String?),
       createdAt: row['created_at'] == null
           ? updatedAt
           : _time(row['created_at']),

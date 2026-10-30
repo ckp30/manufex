@@ -43,17 +43,17 @@ class AppStrings {
       ? 'Pilihan bahasa berlaku di seluruh tampilan dan disimpan di perangkat ini.'
       : 'The language applies to the whole app and is stored on this device.';
   String get storageBody => indonesian
-      ? 'Data operasional di perangkat ini.'
-      : 'Operational data stored on this device.';
-  String get erase =>
-      indonesian ? 'Hapus data di perangkat ini' : 'Erase data on this device';
-  String get eraseBody => indonesian
-      ? 'Ini menghapus catatan produksi, mutu, dan gudang di perangkat ini, membersihkan sesi, lalu mengeluarkan Anda. Catatan yang sudah tersinkron di server organisasi tetap ada. Akun yang diterbitkan tidak dihapus.'
-      : 'This removes production, quality, and warehouse records on this device, clears the session, and signs you out. Records already synced to the organization server stay there. The issued account is not deleted.';
+      ? 'Ukuran cache data operasional di perangkat ini.'
+      : 'Size of the operational data cache on this device.';
+  String get clearCache => indonesian ? 'Hapus cache' : 'Clear cache';
+  String get clearCacheBody => indonesian
+      ? 'Ini menghapus cache catatan produksi, mutu, gudang, dan inventori di perangkat ini. Sesi login tetap aktif. Catatan di server organisasi tidak berubah. Data lokal dapat diisi ulang saat sinkron berikutnya.'
+      : 'This clears the local production, quality, warehouse, and inventory cache. You stay signed in. Organization server records are unchanged. Local data can refill on the next sync.';
   String get cancel => indonesian ? 'Batal' : 'Cancel';
-  String get eraseFailed => indonesian
-      ? 'Data di perangkat ini tidak terhapus.'
-      : 'Could not erase data on this device.';
+  String get clearCacheFailed =>
+      indonesian ? 'Cache tidak terhapus.' : 'Could not clear the cache.';
+  String get clearCacheDone =>
+      indonesian ? 'Cache dihapus.' : 'Cache cleared.';
   String get versionBody => indonesian
       ? 'Versi yang terpasang di perangkat ini.'
       : 'The version installed on this device.';
@@ -127,6 +127,54 @@ class AppStrings {
   };
 
   String get productionLine => indonesian ? 'Lini produksi' : 'Production Line';
+  String get trackingDashboard =>
+      indonesian ? 'Dashboard produksi' : 'Production dashboard';
+  String get trackingWelcome => indonesian
+      ? 'Ringkasan produksi hari ini'
+      : "Today's production overview";
+  String trackingWelcomeNamed(String name) => indonesian
+      ? 'Halo, $name'
+      : 'Hello, $name';
+  String get workOrderProgress =>
+      indonesian ? 'Progress work order' : 'Work order progress';
+  String get recentBoxes => indonesian ? 'Box terbaru' : 'Recent boxes';
+  String get activeOrders =>
+      indonesian ? 'WO aktif' : 'Active WOs';
+  String get closedOrders =>
+      indonesian ? 'WO selesai' : 'Closed WOs';
+  String get openBoxes => indonesian ? 'Box terbuka' : 'Open boxes';
+  String get inTransitBoxes =>
+      indonesian ? 'Dalam perjalanan' : 'In transit';
+  String get completedBoxes =>
+      indonesian ? 'Box selesai' : 'Completed boxes';
+  String get warehouseReceived =>
+      indonesian ? 'Diterima gudang' : 'Warehouse in';
+  String get rejectUnits => indonesian ? 'Unit reject' : 'Reject units';
+  String get repairQueue =>
+      indonesian ? 'Antrian / selesai' : 'Queue / done';
+  String get openOrder => indonesian ? 'Berjalan' : 'Open';
+  String get closedOrder => indonesian ? 'Selesai' : 'Closed';
+  String orderFillLine(int produced, int target, int remaining) => indonesian
+      ? '$produced / $target pcs · sisa $remaining'
+      : '$produced / $target pcs · $remaining left';
+  String openWorkspace(UserRole role) => switch (role) {
+    UserRole.operator => indonesian
+        ? 'Buka lini produksi'
+        : 'Open production line',
+    UserRole.warehouseStaff =>
+      indonesian ? 'Buka gudang' : 'Open warehouse',
+    UserRole.qualityControl =>
+      indonesian ? 'Buka kendali mutu' : 'Open quality control',
+    UserRole.admin => indonesian ? 'Buka katalog' : 'Open catalog',
+    UserRole.inventory =>
+      indonesian ? 'Buka inventory' : 'Open inventory',
+  };
+  String boxStatusLabel(String status) => switch (status) {
+    'In-Production' => indonesian ? 'Produksi' : 'In production',
+    'In-Transit' => indonesian ? 'Transit' : 'In transit',
+    'Completed' => indonesian ? 'Selesai' : 'Completed',
+    _ => status,
+  };
   String get reconnectPrinter =>
       indonesian ? 'Sambungkan ulang printer' : 'Reconnect printer';
   String get bluetoothDevices =>

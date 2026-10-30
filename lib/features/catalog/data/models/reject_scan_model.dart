@@ -100,6 +100,9 @@ class RejectScanModel {
       'barcode': barcode,
       'work_order_id': workOrderId,
       'product_name': productName,
+      'box_number': boxNumber,
+      'qr_data': qrData,
+      'stage': stage.name,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };

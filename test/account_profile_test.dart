@@ -38,6 +38,27 @@ void main() {
       'NPWP harus 15 atau 16 digit.',
     );
 
+    expect(
+      companyDraftError(
+        const CompanyDraft(
+          legalName: 'PT Ada',
+          entityType: 'pt',
+          npwp: '',
+          nib: '',
+          address: 'Jl. Industri No. 8',
+          city: 'Semarang',
+          province: 'Jawa Tengah',
+          postalCode: '50123',
+          companyPhone: '0241234567',
+          billingEmail: 'billing@pabrik.test',
+          contactName: 'Ada',
+          contactTitle: 'Direktur',
+          contactPhone: '08123456789',
+        ),
+      ),
+      isNull,
+    );
+
     final company = normalizeCompany(
       const CompanyDraft(
         legalName: 'PT Ada',
@@ -82,6 +103,25 @@ void main() {
     );
     expect(paymentDraftError(bank), isNull);
     expect(bank.accountNumber, '1234567890');
+  });
+
+  test('portal accounts expose the owner role status', () {
+    expect(
+      const AccountRecord(id: 'account-1', email: 'ada@pabrik.test').role,
+      'owner',
+    );
+    expect(
+      const AccountRecord(id: 'account-1', email: 'ada@pabrik.test').roleLabel,
+      'Pemilik',
+    );
+    expect(
+      AccountRecord.fromRow({
+        'id': 'account-1',
+        'email': 'ada@pabrik.test',
+        'role': 'owner',
+      }).roleLabel,
+      'Pemilik',
+    );
   });
 
   test('a saved account keeps only the last four digits of a secret', () {

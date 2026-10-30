@@ -29,6 +29,23 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    applicationVariants.all {
+        val variant = this
+        variant.outputs.all {
+            val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
+            
+            val appName = "Manufex" // Ubah sesuai keinginan
+            val versionName = variant.versionName
+            val versionCode = variant.versionCode
+            val buildType = variant.buildType.name
+
+            // Mengatur nama file APK kustom hanya untuk build release
+            if (buildType == "release") {
+                output.outputFileName = "${appName}_v${versionName}(${versionCode}).apk"
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -69,12 +86,11 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            // Minify + R8 renames kotlin.coroutines.Continuation, which breaks
+            // shared_preferences_android JNI (NoSuchMethodError on getAll) and
+            // leaves LaunchGate stuck on "Manufex tidak dapat dimulai".
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 
