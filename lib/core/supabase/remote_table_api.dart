@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
 
 abstract class RemoteTableApi {
@@ -58,7 +59,12 @@ class SupabaseRemoteApi implements RemoteTableApi {
 
   @override
   Future<void> upsert(String table, Map<String, dynamic> row) {
-    return _gateway.client.from(table).upsert(row, onConflict: 'id');
+    final conflict = switch (table) {
+      SupabaseTables.unitsOfMeasure || SupabaseTables.labelTemplates =>
+        'subscription_account_id,id',
+      _ => 'id',
+    };
+    return _gateway.client.from(table).upsert(row, onConflict: conflict);
   }
 
   @override

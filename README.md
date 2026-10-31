@@ -16,15 +16,15 @@ flutter test
 
 SDK Dart: `^3.13.3`. Versi aplikasi: `1.0.0+1`.
 
-## Akun demo (lantai)
+## Login lantai (produksi)
 
-| Username | Password | Peran | Home | Workspace |
-| --- | --- | --- | --- | --- |
-| `operator` | `operator123` | Production operator | `/dashboard` | `/production` |
-| `admin` | `admin123` | Admin katalog / BOM | `/dashboard` | `/catalog` |
-| `warehouse` | `warehouse123` | Warehouse staff | `/dashboard` | `/warehouse` |
-| `quality` | `quality123` | Quality control | `/dashboard` | `/quality` |
-| `inventory` | `inventory123` | Inventory | `/dashboard` | `/inventory` |
+Login memakai **NIK karyawan** + kata sandi dari email undangan Studio (Supabase Auth). Role workspace mengikuti `employees.role` (`operator`, `warehouse_staff`, `quality_control`, `admin`, `inventory`).
+
+Akun demo lokal (`operator` / `admin` / …) **tidak aktif di build produksi**. Hanya untuk tes/dev dengan:
+
+```bash
+flutter run --dart-define=MANUFEX_ALLOW_MOCK_AUTH=true
+```
 
 Kredensial yang salah menampilkan pesan `Invalid username or password.`
 
@@ -58,7 +58,7 @@ flowchart TD
 
 ## Autentikasi dan akses
 
-Login memvalidasi username dan password ke daftar akun di `AuthMockDataSource`. Sesi yang berhasil disimpan sebagai token di `FlutterSecureStorage` dan profil di `SharedPreferences`.
+Login memvalidasi NIK ke Supabase (`employee_login_by_nik` + password). Sesi JWT dipakai sync tenant; profil lokal disimpan di `FlutterSecureStorage` / `SharedPreferences`. Saat ganti perusahaan atau logout, cache Hive lantai di-wipe agar data tenant tidak tercampur di perangkat.
 
 Setiap peran hanya boleh membuka dashboard bersama plus workspace-nya sendiri. Path lain dialihkan ke `/unauthorized`. Sub-route di bawah path yang diizinkan ikut diizinkan, misalnya `/production/scan` untuk operator.
 
@@ -84,7 +84,7 @@ Landing bersama setelah login. `ProductionTrackingService` menyusun KPI dari cac
 
 KPI yang relevan dengan peran bisa dibuka ke workspace tersebut. Tombol CTA membuka workspace penuh peran.
 
-Catatan: ringkasan bersifat **per perangkat** (Hive lokal). Angka organisasi mengandalkan sync lantai yang sudah ada, bukan API tracking terpisah.
+Catatan: dashboard memakai snapshot **tenant remote** saat online (builder yang sama dengan Studio Analisis), dengan fallback Hive saat offline.
 
 ## Fitur per peran
 
@@ -110,12 +110,41 @@ Stok bahan/barang, satuan ukur, dan kebutuhan material dari formula BOM. Units, 
 
 ## Portal langganan (web)
 
-Modul `lib/subscription/`: Google sign-in, verifikasi email, profil perusahaan, pembayaran, dan undangan karyawan (termasuk email akses / NIK untuk login lantai). Role portal saat ini `owner` saja — terpisah dari enum peran lantai.
+Modul `lib/subscription/`: Google sign-in, verifikasi email, profil perusahaan, pembayaran, dan undangan karyawan (termasuk email akses / NIK untuk login lantai). Role portal: `owner`, `admin` (perusahaan/karyawan), `billing` (paket/pembayaran) — terpisah dari enum peran lantai.
+
+### Deploy ke Cloudflare Pages
+
+Portal web di-host di apex `https://manufex.app` (path `/session` untuk create/reset password Auth).
+
+1. Build artifact:
+
+```bash
+flutter build web --release --dart-define-from-file=supabase.env.json
+```
+
+2. `web/_redirects` (`/* → /index.html` status 200) ikut tersalin ke `build/web` agar deep link SPA (`/session`) tidak 404.
+
+3. Deploy ke Pages (project `manufex-portal`):
+
+```bash
+export CLOUDFLARE_API_TOKEN=...   # Pages Edit + Account Read
+./scripts/deploy_cloudflare_pages.sh
+```
+
+Atau upload `build/web` / `build/manufex-portal-web.zip` lewat dashboard Pages → Direct Upload.
+
+4. Custom domain: `manufex.app` → CNAME ke `*.pages.dev` (CNAME flattening + Proxied). Opsional `www`.
+
+5. Supabase Auth → URL Configuration:
+   - Site URL: `https://manufex.app/session`
+   - Redirect URLs: `https://manufex.app/**`, `https://manufex.app/session`, dan `https://<project>.pages.dev/**` untuk uji.
 
 ## Sync & backend
 
 - Lokal: Hive (`syncStatus` pending / syncing / synced / failed).
-- Remote: Supabase Postgres + RLS floor policies; CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure, inventory items, dan bills of materials (lines sebagai jsonb).
+- Remote: Supabase Postgres dengan **tenant RLS** per `subscription_account_id`. Sync lantai hanya jalan setelah login NIK (JWT + `claim_employee_auth`); `anon` tidak lagi bisa baca/tulis tabel lantai. Setiap upsert di-stamp dengan account karyawan lewat `current_subscription_account_id()`.
+- CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure (seed per-tenant), inventory items, dan bills of materials (lines sebagai jsonb).
+- Schema: `supabase/schema.sql` + `supabase/tenant_rls.sql` + `supabase/tenant_role_rls.sql` (tulis per `employees.role`).
 
 ## Printer label
 
@@ -170,8 +199,8 @@ supabase/
 test/
 ```
 
-## Pengembangan berikutnya
+## Operasi
 
-1. Perluas role portal di luar `owner` dan tautkan undangan ke peran lantai.
-2. Rollup tracking lintas perangkat (opsional) setelah sync solid.
-3. Harden RLS sebelum production.
+- CI: `.github/workflows/ci.yml` (`flutter analyze` + `test`; build web di push).
+- Deploy portal: `./scripts/deploy_cloudflare_pages.sh` (butuh `CLOUDFLARE_API_TOKEN`).
+- Setelah secret/service_role pernah di-reveal di dashboard, rotasi kunci di Supabase.

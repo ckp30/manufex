@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
+import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:manufex/subscription/data/subscription_api.dart';
 import 'package:manufex/subscription/main.dart';
@@ -52,7 +53,8 @@ void main() {
     portal
       ..accountId = 'account-1'
       ..planId = 'starter'
-      ..stage = PortalStage.employees
+      ..stage = PortalStage.studio
+      ..section = StudioSection.employees
       ..employees = [_employee('1')];
     portal.setCycle(portal.cycle);
     await tester.pump();
@@ -190,12 +192,14 @@ void main() {
       await portal.savePayment(const PaymentDraft.invoice(invoiceTermDays: 30)),
       isTrue,
     );
-    expect(portal.stage, PortalStage.employees);
+    expect(portal.stage, PortalStage.studio);
+    expect(portal.section, StudioSection.dashboard);
     expect(portal.planId, 'starter');
 
     portal.stage = PortalStage.choosePlan;
     await portal.choosePlan(starter);
-    expect(portal.stage, PortalStage.employees);
+    expect(portal.stage, PortalStage.studio);
+    expect(portal.section, StudioSection.dashboard);
   });
 
   testWidgets('the payment step shows bank details by default', (tester) async {
@@ -218,13 +222,42 @@ void main() {
     expect(find.text('Simpan metode pembayaran'), findsOneWidget);
   });
 
+  testWidgets('studio analytics nav opens the production analysis section', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final portal = PortalController(_Gateway())
+      ..accountId = 'account-1'
+      ..planId = 'starter'
+      ..stage = PortalStage.studio
+      ..section = StudioSection.dashboard
+      ..account = const AccountRecord(
+        id: 'account-1',
+        email: 'ada@pabrik.test',
+        displayName: 'Ada Pabrik',
+      );
+    await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
+    expect(find.text('Analisis'), findsWidgets);
+
+    await tester.tap(find.text('Analisis').first);
+    await tester.pumpAndSettle();
+    expect(portal.section, StudioSection.analytics);
+    expect(find.text('Tracking lantai'), findsOneWidget);
+    expect(find.text('Asisten insight'), findsOneWidget);
+  });
+
   testWidgets('a rate limited employee email explains the quota', (
     tester,
   ) async {
     final portal = PortalController(_Gateway());
     portal
       ..error = 'over_email_send_rate_limit'
-      ..stage = PortalStage.employees
+      ..stage = PortalStage.studio
+      ..section = StudioSection.employees
       ..planId = 'starter'
       ..employees = [_employee('1')];
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
@@ -360,6 +393,30 @@ class _Gateway implements SubscriptionGateway {
 
   @override
   Future<void> claimEmployeeAuth(String employeeId) async {}
+
+  @override
+  Future<ProductionTrackingSnapshot> fetchProductionTracking(
+    String accountId,
+  ) async {
+    return ProductionTrackingSnapshot(
+      generatedAt: DateTime.utc(2026, 1, 1),
+      activeWorkOrders: 0,
+      closedWorkOrders: 0,
+      dailyOrderCount: 0,
+      dailyTargetQuantity: 0,
+      dailyProducedQuantity: 0,
+      openBoxes: 0,
+      inTransitBoxes: 0,
+      completedBoxes: 0,
+      rejectUnits: 0,
+      repairWaiting: 0,
+      repairing: 0,
+      repairDone: 0,
+      warehouseReceivedUnits: 0,
+      orders: const [],
+      recentBoxes: const [],
+    );
+  }
 
   @override
   Future<void> signInWithGoogle() async {}

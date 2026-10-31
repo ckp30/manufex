@@ -10,6 +10,7 @@ import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
@@ -85,6 +86,10 @@ void main() {
       inbounds: inbounds,
       isReady: () => ready,
       isOnline: () async => online,
+      tenant: TenantContext(
+        hasSession: () => true,
+        resolveAccountId: () async => 'acct-test',
+      ),
     );
     await _seed(workOrders, packagingTypes, boxes);
   });

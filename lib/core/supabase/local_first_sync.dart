@@ -10,6 +10,7 @@ import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 
 /// Pushes sealed boxes, then refreshes the Hive cache from Supabase.
 ///
@@ -23,15 +24,23 @@ class LocalFirstSync {
     required this.cursors,
     required this.isReady,
     required this.isOnline,
+    TenantContext? tenant,
     this.onOnline,
     SyncGate? gate,
-  }) : _gate = gate ?? SyncGate();
+  }) : tenant =
+           tenant ??
+           TenantContext(
+             hasSession: () => false,
+             resolveAccountId: () async => null,
+           ),
+       _gate = gate ?? SyncGate();
 
   final RemoteTableApi remote;
   final LocalHiveService local;
   final SyncCursorStore cursors;
   final bool Function() isReady;
   final Future<bool> Function() isOnline;
+  final TenantContext tenant;
   final Stream<bool>? onOnline;
   final SyncGate _gate;
 
@@ -65,7 +74,10 @@ class LocalFirstSync {
       if (!isReady()) return;
       try {
         if (!await isOnline()) return;
-        await _pushBoxes();
+        if (!tenant.hasSession) return;
+        final accountId = await tenant.accountId();
+        if (accountId == null || accountId.isEmpty) return;
+        await _pushBoxes(accountId);
         await _replaceWorkOrders();
         await _replacePackagingTypes();
         await _pullBoxes();
@@ -76,10 +88,13 @@ class LocalFirstSync {
     });
   }
 
-  Future<void> _pushBoxes() async {
+  Future<void> _pushBoxes(String accountId) async {
     for (final box in local.unsyncedBoxes()) {
       try {
-        await remote.upsert(SupabaseTables.productionBoxes, box.toRemote());
+        await remote.upsert(
+          SupabaseTables.productionBoxes,
+          tenant.stamp(box.toRemote(), accountId),
+        );
         await local.productionBoxes.put(
           box.id,
           box.copyWith(syncStatus: LocalSyncFlag.synced),

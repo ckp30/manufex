@@ -16,6 +16,12 @@ abstract final class AppConstants {
   /// Set after an explicit device erasure so empty storage is not refilled
   /// with sample work orders and catalog rows.
   static const suppressDemoSeedKey = 'manufex_suppress_demo_seed';
+
+  /// Last floor [subscription_account_id] synced on this device.
+  /// Used to wipe Hive when switching companies.
+  static const lastSubscriptionAccountIdKey =
+      'manufex_last_subscription_account_id';
+
   static const languageKey = 'manufex_language';
   static const productionFieldKey = 'manufex_production_field';
   static const autoUpdateKey = 'manufex_auto_update';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:manufex/app/branding/box_mark.dart';
+import 'package:manufex/app/branding/manufex_loading.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/core/constants/app_constants.dart';
@@ -159,12 +160,8 @@ class _LoginPageState extends State<LoginPage> {
                           FilledButton(
                             onPressed: loading ? null : _submit,
                             child: loading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                                ? const ManufexLoading(
+                                    size: ManufexLoadingSize.compact,
                                   )
                                 : Text(text.signIn),
                           ),

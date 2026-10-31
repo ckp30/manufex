@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
@@ -23,6 +24,7 @@ class WarehouseReceiptSync {
     required WarehouseInboundLocalService inbounds,
     required bool Function() isReady,
     required Future<bool> Function() isOnline,
+    TenantContext? tenant,
     Stream<bool>? onOnline,
     SyncGate? gate,
   }) : _api = api,
@@ -33,6 +35,12 @@ class WarehouseReceiptSync {
        _inbounds = inbounds,
        _isReady = isReady,
        _isOnline = isOnline,
+       _tenant =
+           tenant ??
+           TenantContext(
+             hasSession: () => false,
+             resolveAccountId: () async => null,
+           ),
        _onOnline = onOnline,
        _gate = gate ?? SyncGate();
 
@@ -44,6 +52,7 @@ class WarehouseReceiptSync {
   final WarehouseInboundLocalService _inbounds;
   final bool Function() _isReady;
   final Future<bool> Function() _isOnline;
+  final TenantContext _tenant;
   final Stream<bool>? _onOnline;
   final SyncGate _gate;
 
@@ -72,6 +81,9 @@ class WarehouseReceiptSync {
     return _gate.run(() async {
       try {
         if (!await _isOnline()) return;
+        if (!_tenant.hasSession) return;
+        final accountId = await _tenant.accountId();
+        if (accountId == null || accountId.isEmpty) return;
         for (final inbound in _inbounds.pendingSync()) {
           final box = _boxes.getById(inbound.productionBoxId);
           if (box != null &&
@@ -115,32 +127,38 @@ class WarehouseReceiptSync {
                   order != null &&
                   packaging != null &&
                   sequence != null) {
-                await _remote.upsert(SupabaseTables.productionBoxes, {
-                  'id': box.id,
-                  'unique_code': box.uniqueCode,
-                  'work_order_code': order.woNumber,
-                  'packaging_name': packaging.name,
-                  'max_capacity': box.maxCapacity,
-                  'current_counter': box.contentCounter,
-                  'box_number': sequence,
-                  'status': ProductionBoxStatus.completed.storageValue,
-                  'variance_reason': inbound.varianceReason,
-                  'updated_at': syncedAt.toIso8601String(),
-                });
+                await _remote.upsert(
+                  SupabaseTables.productionBoxes,
+                  _tenant.stamp({
+                    'id': box.id,
+                    'unique_code': box.uniqueCode,
+                    'work_order_code': order.woNumber,
+                    'packaging_name': packaging.name,
+                    'max_capacity': box.maxCapacity,
+                    'current_counter': box.contentCounter,
+                    'box_number': sequence,
+                    'status': ProductionBoxStatus.completed.storageValue,
+                    'variance_reason': inbound.varianceReason,
+                    'updated_at': syncedAt.toIso8601String(),
+                  }, accountId),
+                );
                 boxDelivered = true;
               }
               try {
-                await _remote.upsert(SupabaseTables.warehouseReceipts, {
-                  'id': inbound.id,
-                  'production_box_id': inbound.productionBoxId,
-                  'expected_quantity': inbound.expectedQuantity,
-                  'received_quantity': inbound.receivedQuantity,
-                  'variance_reason': inbound.varianceReason,
-                  'reject_quantity': inbound.rejectQuantity,
-                  'reject_reason': inbound.rejectReason,
-                  'created_at': inbound.createdAt.toUtc().toIso8601String(),
-                  'updated_at': inbound.updatedAt.toUtc().toIso8601String(),
-                });
+                await _remote.upsert(
+                  SupabaseTables.warehouseReceipts,
+                  _tenant.stamp({
+                    'id': inbound.id,
+                    'production_box_id': inbound.productionBoxId,
+                    'expected_quantity': inbound.expectedQuantity,
+                    'received_quantity': inbound.receivedQuantity,
+                    'variance_reason': inbound.varianceReason,
+                    'reject_quantity': inbound.rejectQuantity,
+                    'reject_reason': inbound.rejectReason,
+                    'created_at': inbound.createdAt.toUtc().toIso8601String(),
+                    'updated_at': inbound.updatedAt.toUtc().toIso8601String(),
+                  }, accountId),
+                );
                 receiptDelivered = true;
               } catch (error, stackTrace) {
                 debugPrint('Warehouse receipt row failed: $error\n$stackTrace');

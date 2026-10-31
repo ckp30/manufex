@@ -60,6 +60,7 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
         (_) => _scheduleReload(),
       ),
     ];
+    unawaited(_reload());
   }
 
   @override
@@ -74,9 +75,10 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
     scheduleMicrotask(_reload);
   }
 
-  void _reload() {
+  Future<void> _reload() async {
+    final next = await _tracking.loadPreferRemote();
     if (!mounted) return;
-    setState(() => _snapshot = _tracking.load());
+    setState(() => _snapshot = next);
   }
 
   @override

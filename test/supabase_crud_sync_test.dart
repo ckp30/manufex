@@ -7,6 +7,7 @@ import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
 import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
@@ -40,6 +41,8 @@ void main() {
   late _MemoryRemote remote;
   late SupabaseCrudSync sync;
   var online = true;
+  var signedIn = true;
+  const accountId = 'acct-test';
 
   setUpAll(() async {
     directory = await Directory.systemTemp.createTemp('manufex_crud');
@@ -56,6 +59,7 @@ void main() {
 
   setUp(() async {
     online = true;
+    signedIn = true;
     await Hive.box<WorkOrderModel>(HiveBoxes.workOrders).clear();
     await Hive.box<PackagingTypeModel>(HiveBoxes.packagingTypes).clear();
     await Hive.box<ProductionBoxModel>(HiveBoxes.productionBoxes).clear();
@@ -82,6 +86,10 @@ void main() {
       boms: boms,
       isReady: () => true,
       isOnline: () async => online,
+      tenant: TenantContext(
+        hasSession: () => signedIn,
+        resolveAccountId: () async => accountId,
+      ),
     );
   });
 
@@ -97,6 +105,52 @@ void main() {
     await workOrders.put(_order());
     await sync.sync();
     expect(remote.upserts, isEmpty);
+  });
+
+  test('does nothing without a signed-in tenant session', () async {
+    signedIn = false;
+    await workOrders.put(_order());
+    final ok = await sync.sync();
+    expect(ok, isFalse);
+    expect(remote.upserts, isEmpty);
+  });
+
+  test('stamps subscription_account_id on every push', () async {
+    final now = DateTime.utc(2026, 10, 12, 3);
+    await workOrders.put(_order());
+    await packagingTypes.put(
+      PackagingTypeModel(
+        id: 'pkg-1',
+        code: 'CARTON-18',
+        name: 'Carton 18',
+        maxCapacity: 18,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await sync.sync();
+    expect(remote.upserts, isNotEmpty);
+    for (final row in remote.upserts) {
+      expect(row['subscription_account_id'], accountId);
+    }
+  });
+
+  test('seeds standard units for an empty tenant then pushes them', () async {
+    expect(units.getAll(), isEmpty);
+    remote.rows[SupabaseTables.unitsOfMeasure] = [];
+
+    await sync.sync();
+
+    expect(units.getAll(), isNotEmpty);
+    final unitPushes = remote.upserts
+        .where((row) => row['table'] == SupabaseTables.unitsOfMeasure)
+        .toList();
+    expect(unitPushes, isNotEmpty);
+    expect(
+      unitPushes.every((row) => row['subscription_account_id'] == accountId),
+      isTrue,
+    );
+    expect(unitPushes.any((row) => row['id'] == 'pcs'), isTrue);
   });
 
   test('pushes master data and sealed boxes, then pulls server rows', () async {
@@ -638,6 +692,10 @@ void main() {
       inbounds: inbounds,
       isReady: () => true,
       isOnline: () async => true,
+      tenant: TenantContext(
+        hasSession: () => true,
+        resolveAccountId: () async => accountId,
+      ),
     );
     final at = DateTime.utc(2026, 10, 12, 4);
     remote.rows[SupabaseTables.warehouseReceipts] = [

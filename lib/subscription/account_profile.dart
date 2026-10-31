@@ -261,7 +261,19 @@ bool _emailOk(String value) {
 }
 
 /// Portal account role. Floor employees use a different role set.
-const portalAccountRoles = <String, String>{'owner': 'Pemilik'};
+const portalAccountRoles = <String, String>{
+  'owner': 'Pemilik',
+  'admin': 'Admin perusahaan',
+  'billing': 'Keuangan',
+};
+
+/// True when the portal role may manage employees and company profile.
+bool portalCanManageCompany(String role) =>
+    role == 'owner' || role == 'admin';
+
+/// True when the portal role may edit payment / plan billing details.
+bool portalCanManageBilling(String role) =>
+    role == 'owner' || role == 'billing';
 
 class AccountRecord {
   const AccountRecord({

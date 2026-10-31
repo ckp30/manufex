@@ -64,7 +64,7 @@ class RejectScanService {
     final rows = [
       for (final scan in _scans.getAll())
         if (scan.boxNumber == boxNumber && !scan.isSealed) scan,
-    ];
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     if (rows.isEmpty) {
       throw const CacheException('Box reject masih kosong.');
     }

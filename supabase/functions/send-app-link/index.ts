@@ -54,7 +54,10 @@ async function send(req: Request): Promise<Response> {
   const body = await req.json()
   const employeeId = body.employee_id as string | undefined
   if (!employeeId) return json({ error: 'employee_required' }, 400)
-  const passwordSetupUrl = httpUrl(body.redirect_to) ?? portalFallback
+  // Always land password setup on the Cloudflare portal — never localhost.
+  const requested = httpUrl(body.redirect_to)
+  const passwordSetupUrl =
+    requested && !isLocalhost(requested) ? requested : portalFallback
 
   const admin = createClient(supabaseUrl, serviceKey, { auth })
   const { data: employee, error: readError } = await admin
@@ -215,6 +218,20 @@ function accountOwnerId(account: unknown): string | undefined {
 function httpUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || !/^https?:\/\//.test(value)) return undefined
   return value
+}
+
+function isLocalhost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host.endsWith('.local')
+    )
+  } catch {
+    return true
+  }
 }
 
 function json(body: Record<string, unknown>, status: number) {

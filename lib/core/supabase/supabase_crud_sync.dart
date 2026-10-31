@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
@@ -11,6 +12,7 @@ import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
 import 'package:manufex/features/bom/data/models/inventory_item_model.dart';
 import 'package:manufex/features/bom/data/models/unit_of_measure_model.dart';
 import 'package:manufex/features/bom/domain/bom_models.dart';
+import 'package:manufex/features/bom/domain/standard_units.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
@@ -50,6 +52,7 @@ class SupabaseCrudSync {
     BomLocalService? boms,
     required bool Function() isReady,
     required Future<bool> Function() isOnline,
+    TenantContext? tenant,
     SharedPreferences? preferences,
     Stream<bool>? onOnline,
     SyncGate? gate,
@@ -65,6 +68,12 @@ class SupabaseCrudSync {
        _boms = boms,
        _isReady = isReady,
        _isOnline = isOnline,
+       _tenant =
+           tenant ??
+           TenantContext(
+             hasSession: () => false,
+             resolveAccountId: () async => null,
+           ),
        _preferences = preferences,
        _onOnline = onOnline,
        _gate = gate ?? SyncGate();
@@ -81,9 +90,12 @@ class SupabaseCrudSync {
   final BomLocalService? _boms;
   final bool Function() _isReady;
   final Future<bool> Function() _isOnline;
+  final TenantContext _tenant;
   final SharedPreferences? _preferences;
   final Stream<bool>? _onOnline;
   final SyncGate _gate;
+
+  String? _accountId;
 
   static const _deleteKey = 'supabase_pending_deletes';
 
@@ -104,6 +116,7 @@ class SupabaseCrudSync {
   /// in that case. This does not delete Hive rows that the server omitted.
   Future<bool> replaceLocalWithRemote() async {
     if (!_isReady() || !await _isOnline()) return false;
+    if (!await _prepareTenant()) return false;
     try {
       await _pullPackaging();
       await _pullWorkOrders();
@@ -139,6 +152,7 @@ class SupabaseCrudSync {
     if (!_isReady() || !await _isOnline()) {
       return RemoteWrite.unavailable;
     }
+    if (!await _prepareTenant()) return RemoteWrite.unavailable;
     try {
       await _remote.deleteById(table, id);
       await _forgetDelete(table, id);
@@ -154,6 +168,7 @@ class SupabaseCrudSync {
       if (!_isReady()) return false;
       try {
         if (!await _isOnline()) return false;
+        if (!await _prepareTenant()) return false;
         await _step('deletes', _flushDeletes);
         await _step('packaging push', () async {
           await _pushPackaging();
@@ -176,6 +191,7 @@ class SupabaseCrudSync {
           await _pushRejectScans();
         });
         await _step('reject pull', _pullRejectScans);
+        await _step('units seed', _seedTenantUnitsIfNeeded);
         await _step('units push', () async {
           await _pushUnits();
         });
@@ -195,6 +211,43 @@ class SupabaseCrudSync {
         return false;
       }
     });
+  }
+
+  Future<bool> _prepareTenant() async {
+    if (!_tenant.hasSession) {
+      _accountId = null;
+      return false;
+    }
+    final id = await _tenant.accountId();
+    _accountId = id;
+    return id != null && id.isNotEmpty;
+  }
+
+  Map<String, dynamic> _stamp(Map<String, dynamic> row) {
+    final accountId = _accountId;
+    if (accountId == null || accountId.isEmpty) {
+      throw StateError('Tenant account id is required before a floor upsert.');
+    }
+    return _tenant.stamp(row, accountId);
+  }
+
+  /// When the tenant has no remote units and Hive is empty, load standard
+  /// units so the following push creates account-owned copies under RLS.
+  Future<void> _seedTenantUnitsIfNeeded() async {
+    final units = _units;
+    if (units == null) return;
+    final rows = await _remote.fetchAll(SupabaseTables.unitsOfMeasure);
+    if (rows.isNotEmpty) return;
+    if (units.getAll().isNotEmpty) return;
+    final now = DateTime.now().toUtc();
+    await units.putAll([
+      for (final standard in StandardUnits.all)
+        UnitOfMeasureModel.fromEntity(
+          standard,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ]);
   }
 
   Future<void> _step(String label, Future<void> Function() action) async {
@@ -227,7 +280,10 @@ class SupabaseCrudSync {
       return;
     }
     if (localAt != null && (remoteAt == null || localAt.isAfter(remoteAt))) {
-      await _remote.upsert(SupabaseTables.labelTemplates, local.toRemote());
+      await _remote.upsert(
+        SupabaseTables.labelTemplates,
+        _stamp(local.toRemote()),
+      );
     }
   }
 
@@ -254,14 +310,17 @@ class SupabaseCrudSync {
     var ok = true;
     for (final type in _packagingTypes.getAll()) {
       try {
-        await _remote.upsert(SupabaseTables.packagingTypes, {
-          'id': type.id,
-          'name': type.name,
-          'code': type.code,
-          'max_capacity': type.maxCapacity,
-          'created_at': type.createdAt.toUtc().toIso8601String(),
-          'updated_at': type.updatedAt.toUtc().toIso8601String(),
-        });
+        await _remote.upsert(
+          SupabaseTables.packagingTypes,
+          _stamp({
+            'id': type.id,
+            'name': type.name,
+            'code': type.code,
+            'max_capacity': type.maxCapacity,
+            'created_at': type.createdAt.toUtc().toIso8601String(),
+            'updated_at': type.updatedAt.toUtc().toIso8601String(),
+          }),
+        );
       } catch (error, stackTrace) {
         ok = false;
         debugPrint('Supabase packaging push failed: $error\n$stackTrace');
@@ -274,18 +333,21 @@ class SupabaseCrudSync {
     var ok = true;
     for (final order in _workOrders.getAll()) {
       try {
-        await _remote.upsert(SupabaseTables.workOrders, {
-          'id': order.id,
-          'wo_code': order.woNumber,
-          'product_name': order.productName,
-          'barcode': order.barcode,
-          'target_quantity': order.targetQuantity,
-          'status': order.status.storageValue,
-          'is_active': order.status != WorkOrderStatus.closed,
-          'packaging_type_id': order.packagingTypeId,
-          'created_at': order.createdAt.toUtc().toIso8601String(),
-          'updated_at': order.updatedAt.toUtc().toIso8601String(),
-        });
+        await _remote.upsert(
+          SupabaseTables.workOrders,
+          _stamp({
+            'id': order.id,
+            'wo_code': order.woNumber,
+            'product_name': order.productName,
+            'barcode': order.barcode,
+            'target_quantity': order.targetQuantity,
+            'status': order.status.storageValue,
+            'is_active': order.status != WorkOrderStatus.closed,
+            'packaging_type_id': order.packagingTypeId,
+            'created_at': order.createdAt.toUtc().toIso8601String(),
+            'updated_at': order.updatedAt.toUtc().toIso8601String(),
+          }),
+        );
         await _workOrders.put(
           order.copyWith(
             syncStatus: SyncStatus.synced,
@@ -304,14 +366,17 @@ class SupabaseCrudSync {
     var ok = true;
     for (final product in _products.getAll()) {
       try {
-        await _remote.upsert(SupabaseTables.catalogProducts, {
-          'id': product.id,
-          'name': product.name,
-          'barcode': product.barcode,
-          'is_registered': product.isRegistered,
-          'created_at': product.createdAt.toUtc().toIso8601String(),
-          'updated_at': product.updatedAt.toUtc().toIso8601String(),
-        });
+        await _remote.upsert(
+          SupabaseTables.catalogProducts,
+          _stamp({
+            'id': product.id,
+            'name': product.name,
+            'barcode': product.barcode,
+            'is_registered': product.isRegistered,
+            'created_at': product.createdAt.toUtc().toIso8601String(),
+            'updated_at': product.updatedAt.toUtc().toIso8601String(),
+          }),
+        );
       } catch (error, stackTrace) {
         ok = false;
         debugPrint('Supabase catalog push failed: $error\n$stackTrace');
@@ -332,20 +397,23 @@ class SupabaseCrudSync {
         continue;
       }
       try {
-        await _remote.upsert(SupabaseTables.productionBoxes, {
-          'id': box.id,
-          'unique_code': box.uniqueCode,
-          'work_order_code': order.woNumber,
-          'packaging_name': packaging.name,
-          'max_capacity': box.maxCapacity,
-          'current_counter': box.contentCounter,
-          'box_number': sequence,
-          'status': box.currentStatus.storageValue,
-          'variance_reason': _inbounds
-              ?.findByProductionBox(box.id)
-              ?.varianceReason,
-          'updated_at': box.updatedAt.toUtc().toIso8601String(),
-        });
+        await _remote.upsert(
+          SupabaseTables.productionBoxes,
+          _stamp({
+            'id': box.id,
+            'unique_code': box.uniqueCode,
+            'work_order_code': order.woNumber,
+            'packaging_name': packaging.name,
+            'max_capacity': box.maxCapacity,
+            'current_counter': box.contentCounter,
+            'box_number': sequence,
+            'status': box.currentStatus.storageValue,
+            'variance_reason': _inbounds
+                ?.findByProductionBox(box.id)
+                ?.varianceReason,
+            'updated_at': box.updatedAt.toUtc().toIso8601String(),
+          }),
+        );
         await _boxes.put(
           box.copyWith(
             syncStatus: SyncStatus.synced,
@@ -437,7 +505,10 @@ class SupabaseCrudSync {
     final scans = _scans;
     if (scans == null) return;
     for (final scan in scans.pendingSync()) {
-      await _remote.upsert(SupabaseTables.rejectScans, scan.toSyncJson());
+      await _remote.upsert(
+        SupabaseTables.rejectScans,
+        _stamp(scan.toSyncJson()),
+      );
       await scans.markSynced(scan.id, syncedAt: DateTime.now().toUtc());
     }
   }
@@ -461,7 +532,10 @@ class SupabaseCrudSync {
     var ok = true;
     for (final unit in units.getAll()) {
       try {
-        await _remote.upsert(SupabaseTables.unitsOfMeasure, unit.toSyncJson());
+        await _remote.upsert(
+          SupabaseTables.unitsOfMeasure,
+          _stamp(unit.toSyncJson()),
+        );
       } catch (error, stackTrace) {
         ok = false;
         debugPrint('Supabase units push failed: $error\n$stackTrace');
@@ -495,7 +569,10 @@ class SupabaseCrudSync {
     var ok = true;
     for (final item in items.getAll()) {
       try {
-        await _remote.upsert(SupabaseTables.inventoryItems, item.toSyncJson());
+        await _remote.upsert(
+          SupabaseTables.inventoryItems,
+          _stamp(item.toSyncJson()),
+        );
       } catch (error, stackTrace) {
         ok = false;
         debugPrint('Supabase inventory push failed: $error\n$stackTrace');
@@ -528,7 +605,7 @@ class SupabaseCrudSync {
       try {
         await _remote.upsert(
           SupabaseTables.billsOfMaterials,
-          bom.toSyncJson(),
+          _stamp(bom.toSyncJson()),
         );
       } catch (error, stackTrace) {
         ok = false;

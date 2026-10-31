@@ -9,6 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 abstract class AuthRemoteDataSource {
   bool get isReady;
 
+  /// True when Supabase holds a JWT for cloud sync.
+  bool get hasCloudSession;
+
   Future<UserModel> authenticate({
     required String username,
     required String password,
@@ -24,6 +27,10 @@ class SupabaseAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   bool get isReady => _gateway.isReady;
+
+  @override
+  bool get hasCloudSession =>
+      isReady && _gateway.client.auth.currentSession != null;
 
   @override
   Future<UserModel> authenticate({

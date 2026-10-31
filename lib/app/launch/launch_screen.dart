@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:manufex/app/branding/box_mark.dart';
+import 'package:manufex/app/branding/manufex_loading.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/app_theme.dart';
 import 'package:manufex/core/constants/app_constants.dart';
@@ -141,6 +142,9 @@ class _LaunchCanvas extends StatelessWidget {
       ((time - 1.15) / 1.05).clamp(0.0, 1.0),
     );
     final nameScale = 0.78 + (0.22 * nameSettle);
+    final loaderOpacity = Curves.easeOut.transform(
+      ((time - 1.85) / 0.55).clamp(0.0, 1.0),
+    );
 
     return Stack(
       fit: StackFit.expand,
@@ -182,6 +186,13 @@ class _LaunchCanvas extends StatelessWidget {
                                     ),
                               ),
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Opacity(
+                          opacity: errorMessage == null ? loaderOpacity : 0,
+                          child: const ManufexLoading(
+                            size: ManufexLoadingSize.compact,
                           ),
                         ),
                       ],

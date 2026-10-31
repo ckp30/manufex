@@ -56,3 +56,7 @@ resend.env.json
 
 # Gemini API key for warehouse search.
 gemini.env.json
+
+# Cloudflare Pages deploy token. Never commit.
+web/cloudflare.env
+.wrangler/

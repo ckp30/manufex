@@ -14,12 +14,16 @@ import 'package:manufex/core/printer/printer_service.dart';
 import 'package:manufex/core/storage/secure_token_store.dart';
 import 'package:manufex/core/storage/session_cache.dart';
 import 'package:manufex/core/supabase/database_bloat_maintenance.dart';
+import 'package:manufex/core/supabase/floor_sync_coordinator.dart';
 import 'package:manufex/core/supabase/local_first_sync.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
+import 'package:manufex/core/supabase/tenant_local_guard.dart';
+import 'package:manufex/features/dashboard/data/production_tracking_remote.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/data/services/company_field_store.dart';
@@ -80,6 +84,12 @@ Future<void> configureDependencies() async {
       preferences: sl(),
     ),
   );
+  sl.registerLazySingleton(
+    () => TenantLocalGuard(
+      wipeCache: () => sl<DeviceDataEraser>().clearCache(),
+      preferences: sl(),
+    ),
+  );
   sl.registerLazySingleton(LocalHiveService.new);
   sl.registerLazySingleton(() => HiveService(local: sl()));
   sl.registerLazySingleton(WorkOrderLocalService.new);
@@ -97,6 +107,24 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(() => CatalogSeed(sl()));
   sl.registerLazySingleton(ConnectivityService.new);
   sl.registerLazySingleton(SupabaseGateway.new);
+  sl.registerLazySingleton(
+    () => TenantContext(
+      hasSession: () {
+        final gateway = sl<SupabaseGateway>();
+        if (!gateway.isReady) return false;
+        return gateway.client.auth.currentSession != null;
+      },
+      resolveAccountId: () async {
+        final gateway = sl<SupabaseGateway>();
+        if (!gateway.isReady) return null;
+        final raw = await gateway.client.rpc('current_subscription_account_id');
+        if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+        if (raw == null) return null;
+        final text = '$raw'.trim();
+        return text.isEmpty ? null : text;
+      },
+    ),
+  );
   sl.registerLazySingleton<SyncCursorStore>(
     () => PreferencesSyncCursorStore(sl()),
   );
@@ -117,6 +145,7 @@ Future<void> configureDependencies() async {
       preferences: sl(),
       isReady: () => sl<SupabaseGateway>().isReady,
       isOnline: () => sl<ConnectivityService>().isOnline,
+      tenant: sl(),
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
     ),
@@ -153,6 +182,7 @@ Future<void> configureDependencies() async {
       cursors: sl(),
       isReady: () => sl<SupabaseGateway>().isReady,
       isOnline: () => sl<ConnectivityService>().isOnline,
+      tenant: sl(),
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
     ),
@@ -179,6 +209,7 @@ Future<void> configureDependencies() async {
       inbounds: sl(),
       isReady: () => sl<SupabaseGateway>().isReady,
       isOnline: () => sl<ConnectivityService>().isOnline,
+      tenant: sl(),
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
     ),
@@ -193,11 +224,18 @@ Future<void> configureDependencies() async {
     ),
   );
   sl.registerLazySingleton(
+    () => ProductionTrackingRemote(() => sl<SupabaseGateway>().client),
+  );
+  sl.registerLazySingleton(
     () => ProductionTrackingService(
       workOrders: sl(),
       boxes: sl(),
       rejectScans: sl(),
       inbounds: sl(),
+      tenant: sl(),
+      fetchRemote: (accountId) =>
+          sl<ProductionTrackingRemote>().fetch(accountId),
+      isOnline: () => sl<ConnectivityService>().isOnline,
     ),
   );
   sl.registerLazySingleton(
@@ -251,6 +289,10 @@ Future<void> configureDependencies() async {
       remoteDataSource: sl(),
       mockDataSource: sl(),
       localDataSource: sl(),
+      allowMockFallback: const bool.fromEnvironment(
+        'MANUFEX_ALLOW_MOCK_AUTH',
+        defaultValue: false,
+      ),
     ),
   );
 
@@ -260,6 +302,17 @@ Future<void> configureDependencies() async {
 
   sl.registerLazySingleton(
     () => AuthBloc(login: sl(), logout: sl(), restoreSession: sl()),
+  );
+  sl.registerLazySingleton(
+    () => FloorSyncCoordinator(
+      auth: sl(),
+      crud: sl(),
+      localFirst: sl(),
+      receipts: sl(),
+      bloat: sl(),
+      tenant: sl(),
+      localGuard: sl(),
+    ),
   );
   sl.registerLazySingleton<GoRouter>(
     () => createAppRouter(

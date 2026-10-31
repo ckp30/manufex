@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
+import 'package:manufex/features/dashboard/data/production_tracking_remote.dart';
+import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,6 +18,12 @@ const _accountColumns =
 const appDownloadUrl = String.fromEnvironment(
   'MANUFEX_APP_URL',
   defaultValue: 'https://download.manufex.app/Manufex_v1.0.0(1).apk',
+);
+
+/// Cloudflare portal used for invite / reset-password redirects.
+const portalUrl = String.fromEnvironment(
+  'MANUFEX_PORTAL_URL',
+  defaultValue: 'https://manufex.app',
 );
 
 class EmployeeRecord {
@@ -117,6 +125,8 @@ abstract class SubscriptionGateway {
   Future<void> setEmployeePassword(String password);
 
   Future<void> claimEmployeeAuth(String employeeId);
+
+  Future<ProductionTrackingSnapshot> fetchProductionTracking(String accountId);
 }
 
 class SubscriptionApi implements SubscriptionGateway {
@@ -129,10 +139,9 @@ class SubscriptionApi implements SubscriptionGateway {
 
   @override
   Future<void> signInWithGoogle() {
-    final redirect = kIsWeb ? Uri.base.origin : null;
     return _client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: redirect,
+      redirectTo: portalUrl,
       scopes: 'openid email profile',
     );
   }
@@ -374,7 +383,7 @@ class SubscriptionApi implements SubscriptionGateway {
         body: {
           'employee_id': employeeId,
           'email': email,
-          if (kIsWeb) 'redirect_to': Uri.base.origin,
+          'redirect_to': portalUrl,
         },
       );
       if (response.status >= 200 && response.status < 300) return null;
@@ -401,6 +410,13 @@ class SubscriptionApi implements SubscriptionGateway {
       'claim_employee_auth',
       params: {'p_employee_id': employeeId},
     );
+  }
+
+  @override
+  Future<ProductionTrackingSnapshot> fetchProductionTracking(
+    String accountId,
+  ) {
+    return ProductionTrackingRemote(() => _client).fetch(accountId);
   }
 }
 

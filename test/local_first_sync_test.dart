@@ -10,6 +10,7 @@ import 'package:manufex/core/supabase/local_first_sync.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
+import 'package:manufex/core/supabase/tenant_context.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,10 @@ void main() {
       cursors: cursors,
       isReady: () => true,
       isOnline: () async => true,
+      tenant: TenantContext(
+        hasSession: () => true,
+        resolveAccountId: () async => 'acct-test',
+      ),
     );
   });
 

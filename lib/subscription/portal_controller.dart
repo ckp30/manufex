@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
+import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:manufex/subscription/auth_callback.dart';
 import 'package:manufex/subscription/data/subscription_api.dart';
@@ -14,8 +17,19 @@ enum PortalStage {
   companyProfile,
   paymentMethod,
   choosePlan,
-  employees,
+  studio,
   setPassword,
+}
+
+/// Signed-in Studio destinations after a plan is active.
+enum StudioSection {
+  dashboard,
+  analytics,
+  employees,
+  plan,
+  company,
+  payment,
+  downloads,
 }
 
 class PortalController extends ChangeNotifier {
@@ -24,6 +38,7 @@ class PortalController extends ChangeNotifier {
   final SubscriptionGateway _api;
 
   PortalStage stage = PortalStage.signedOut;
+  StudioSection section = StudioSection.dashboard;
   BillingCycle cycle = BillingCycle.monthly;
   var busy = false;
   String? error;
@@ -31,6 +46,9 @@ class PortalController extends ChangeNotifier {
   AccountRecord? account;
   String? planId;
   List<EmployeeRecord> employees = const [];
+  ProductionTrackingSnapshot? productionTracking;
+  var productionTrackingBusy = false;
+  String? productionTrackingError;
   var _emailLinkConfirmed = false;
   var _passwordSetup = false;
   var passwordReady = false;
@@ -51,10 +69,65 @@ class PortalController extends ChangeNotifier {
   bool get canRegister {
     final current = plan;
     if (current == null) return false;
+    if (!canManageCompany) return false;
     return employeeSlotOpen(
       registered: employees.length,
       limit: current.maxEmployees,
     );
+  }
+
+  String get portalRole => account?.role ?? 'owner';
+
+  bool get canManageCompany => portalCanManageCompany(portalRole);
+
+  bool get canManageBilling => portalCanManageBilling(portalRole);
+
+  /// Employee seats used vs plan cap (`null` cap = unlimited).
+  String get employeeQuotaLabel {
+    final cap = plan?.maxEmployees;
+    if (cap == null) return '${employees.length} karyawan (tanpa batas)';
+    return '${employees.length} / $cap kursi karyawan';
+  }
+
+  int get pendingInvites =>
+      employees.where((employee) => !employee.linkSent).length;
+
+  void openStudio(StudioSection next) {
+    if (stage != PortalStage.studio) return;
+    if (!_sectionAllowed(next)) return;
+    if (section == next) return;
+    section = next;
+    error = null;
+    notifyListeners();
+    if (next == StudioSection.analytics) {
+      unawaited(loadProductionTracking());
+    }
+  }
+
+  bool _sectionAllowed(StudioSection next) {
+    return switch (next) {
+      StudioSection.employees || StudioSection.company => canManageCompany,
+      StudioSection.payment || StudioSection.plan => canManageBilling,
+      _ => true,
+    };
+  }
+
+  Future<void> loadProductionTracking({bool force = false}) async {
+    final id = accountId;
+    if (id == null || stage != PortalStage.studio) return;
+    if (productionTrackingBusy) return;
+    if (!force && productionTracking != null) return;
+    productionTrackingBusy = true;
+    productionTrackingError = null;
+    notifyListeners();
+    try {
+      productionTracking = await _api.fetchProductionTracking(id);
+    } catch (error) {
+      productionTrackingError = _failure(error);
+    } finally {
+      productionTrackingBusy = false;
+      notifyListeners();
+    }
   }
 
   void showError(Object error) {
@@ -79,10 +152,14 @@ class PortalController extends ChangeNotifier {
     if (_api.user == null) {
       if (!fromSignOut && stage != PortalStage.signedOut) return;
       stage = PortalStage.signedOut;
+      section = StudioSection.dashboard;
       accountId = null;
       account = null;
       planId = null;
       employees = const [];
+      productionTracking = null;
+      productionTrackingError = null;
+      productionTrackingBusy = false;
       _passwordSetup = false;
       passwordReady = false;
       notifyListeners();
@@ -292,7 +369,10 @@ class PortalController extends ChangeNotifier {
       return;
     }
     employees = await _api.employees(id);
-    stage = PortalStage.employees;
+    if (stage != PortalStage.studio) {
+      section = StudioSection.dashboard;
+    }
+    stage = PortalStage.studio;
   }
 
   Future<void> _dispatchCode({bool force = false}) async {
@@ -350,7 +430,8 @@ class PortalController extends ChangeNotifier {
     planId = plan.id;
     _pendingPlan = null;
     employees = await _api.employees(id);
-    stage = PortalStage.employees;
+    section = StudioSection.dashboard;
+    stage = PortalStage.studio;
   }
 
   Future<bool> registerEmployee({
@@ -428,10 +509,14 @@ class PortalController extends ChangeNotifier {
   Future<void> signOut() async {
     await _api.signOut();
     stage = PortalStage.signedOut;
+    section = StudioSection.dashboard;
     accountId = null;
     account = null;
     planId = null;
     employees = const [];
+    productionTracking = null;
+    productionTrackingError = null;
+    productionTrackingBusy = false;
     _emailLinkConfirmed = false;
     _passwordSetup = false;
     passwordReady = false;

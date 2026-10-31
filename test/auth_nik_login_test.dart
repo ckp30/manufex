@@ -22,6 +22,7 @@ void main() {
 
   Future<AuthRepositoryImpl> repository({
     required AuthRemoteDataSource remote,
+    bool allowMockFallback = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     return AuthRepositoryImpl(
@@ -31,11 +32,15 @@ void main() {
         tokenStore: const SecureTokenStore(FlutterSecureStorage()),
         sessionCache: SessionCache(prefs),
       ),
+      allowMockFallback: allowMockFallback,
     );
   }
 
-  test('mock login still uses the demo accounts when remote is offline', () async {
-    final auth = await repository(remote: _OfflineRemote());
+  test('mock login uses demo accounts only when fallback is enabled', () async {
+    final auth = await repository(
+      remote: _OfflineRemote(),
+      allowMockFallback: true,
+    );
 
     final result = await auth.login(
       username: 'operator',
@@ -47,6 +52,21 @@ void main() {
       expect(user.username, 'operator');
       expect(user.role, UserRole.operator);
     });
+  });
+
+  test('offline cloud without mock fallback rejects login', () async {
+    final auth = await repository(remote: _OfflineRemote());
+
+    final result = await auth.login(
+      username: 'operator',
+      password: 'operator123',
+    );
+
+    expect(result.isLeft(), isTrue);
+    result.fold((failure) {
+      expect(failure, isA<AuthFailure>());
+      expect(failure.message, contains('Cloud login is unavailable'));
+    }, (_) {});
   });
 
   test('remote login persists the NIK as the username', () async {
@@ -88,11 +108,33 @@ void main() {
       expect(failure.message, 'Invalid username or password.');
     }, (_) {});
   });
+
+  test('restore clears local session when cloud JWT is missing', () async {
+    final remote = _FakeRemote(
+      const UserModel(
+        id: 'emp-1',
+        name: 'Ada Operator',
+        username: 'NIK-1001',
+        role: UserRole.operator,
+      ),
+    );
+    final auth = await repository(remote: remote);
+    await auth.login(username: 'NIK-1001', password: 'secret-password');
+    remote.cloudSession = false;
+
+    final restored = await auth.restoreSession();
+    restored.fold((_) => fail('restore failed'), (user) {
+      expect(user, isNull);
+    });
+  });
 }
 
 class _OfflineRemote implements AuthRemoteDataSource {
   @override
   bool get isReady => false;
+
+  @override
+  bool get hasCloudSession => false;
 
   @override
   Future<UserModel> authenticate({
@@ -107,12 +149,16 @@ class _OfflineRemote implements AuthRemoteDataSource {
 }
 
 class _FakeRemote implements AuthRemoteDataSource {
-  _FakeRemote(this.user);
+  _FakeRemote(this.user, {this.cloudSession = true});
 
   final UserModel user;
+  bool cloudSession;
 
   @override
   bool get isReady => true;
+
+  @override
+  bool get hasCloudSession => cloudSession;
 
   @override
   Future<UserModel> authenticate({
@@ -120,16 +166,22 @@ class _FakeRemote implements AuthRemoteDataSource {
     required String password,
   }) async {
     expect(username, user.username);
+    cloudSession = true;
     return user;
   }
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    cloudSession = false;
+  }
 }
 
 class _FailingRemote implements AuthRemoteDataSource {
   @override
   bool get isReady => true;
+
+  @override
+  bool get hasCloudSession => false;
 
   @override
   Future<UserModel> authenticate({
