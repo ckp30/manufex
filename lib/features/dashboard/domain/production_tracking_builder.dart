@@ -126,7 +126,10 @@ ProductionTrackingSnapshot buildProductionTrackingSnapshot({
       case ProductionBoxStatus.inTransit:
         inTransit++;
       case ProductionBoxStatus.completed:
+      case ProductionBoxStatus.qcPassed:
         completed++;
+      case ProductionBoxStatus.locked:
+        break;
     }
   }
 
@@ -222,18 +225,14 @@ List<RecentBoxProgress> _recentBoxes(
 }
 
 WorkOrderStatus workOrderStatusFromStorage(String? value) {
-  return switch (value) {
-    'closed' => WorkOrderStatus.closed,
-    'in_progress' => WorkOrderStatus.inProgress,
-    _ => WorkOrderStatus.open,
-  };
+  return WorkOrderStatus.fromStorage(value);
 }
 
 ProductionBoxStatus? productionBoxStatusFromStorage(String? value) {
-  return switch (value) {
-    'In-Production' => ProductionBoxStatus.inProduction,
-    'In-Transit' => ProductionBoxStatus.inTransit,
-    'Completed' => ProductionBoxStatus.completed,
-    _ => null,
-  };
+  if (value == null) return null;
+  try {
+    return ProductionBoxStatus.fromStorage(value);
+  } on FormatException {
+    return null;
+  }
 }

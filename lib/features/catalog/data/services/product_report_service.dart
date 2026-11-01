@@ -153,6 +153,8 @@ class ProductReportService {
       ProductionBoxStatus.completed => box.completedAt ?? box.updatedAt,
       ProductionBoxStatus.inTransit => box.inTransitAt ?? box.updatedAt,
       ProductionBoxStatus.inProduction => box.updatedAt,
+      ProductionBoxStatus.locked => box.updatedAt,
+      ProductionBoxStatus.qcPassed => box.inTransitAt ?? box.updatedAt,
     };
   }
 

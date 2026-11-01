@@ -131,6 +131,25 @@ void main() {
     expect(done.snapshot.history, hasLength(2));
   });
 
+  test('refuses completeWorkOrder before the target is met', () async {
+    await _insertOrder(workOrders, packagingTypes, capacity: 2, target: 4);
+    await floor.load();
+    await floor.startWorkOrder('wo-1');
+    await floor.incrementProduct(workOrderId: 'wo-1', packagingTypeId: 'pkg-1');
+
+    await expectLater(
+      floor.completeWorkOrder('wo-1'),
+      throwsA(
+        isA<CacheException>().having(
+          (error) => error.message,
+          'message',
+          contains('belum memenuhi target'),
+        ),
+      ),
+    );
+    expect(workOrders.getById('wo-1')?.status, WorkOrderStatus.inProgress);
+  });
+
   test('bloc emits a full-box state for automatic printing', () async {
     await _insertOrder(workOrders, packagingTypes, capacity: 2, target: 4);
     final printer = _FakePrinter();

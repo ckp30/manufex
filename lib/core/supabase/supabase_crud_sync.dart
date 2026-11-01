@@ -921,6 +921,8 @@ class SupabaseCrudSync {
       inTransitAt: switch (status) {
         ProductionBoxStatus.inProduction => null,
         ProductionBoxStatus.inTransit => current?.inTransitAt ?? updatedAt,
+        ProductionBoxStatus.qcPassed => current?.inTransitAt ?? updatedAt,
+        ProductionBoxStatus.locked => current?.inTransitAt,
         ProductionBoxStatus.completed => current?.inTransitAt,
       },
       completedAt: status == ProductionBoxStatus.completed
@@ -973,19 +975,25 @@ class SupabaseCrudSync {
     return switch (row['status']) {
       'in_progress' => WorkOrderStatus.inProgress,
       'closed' => WorkOrderStatus.closed,
+      'pending_planning' => WorkOrderStatus.pendingPlanning,
+      'released' => WorkOrderStatus.released,
       'open' => WorkOrderStatus.open,
       _ =>
         row['is_active'] == false
             ? WorkOrderStatus.closed
-            : current?.status ?? WorkOrderStatus.open,
+            : current?.status ?? WorkOrderStatus.released,
     };
   }
 
   ProductionBoxStatus _boxStatus(String value) {
-    if (value == ProductionBoxStatus.completed.storageValue) {
-      return ProductionBoxStatus.completed;
+    try {
+      return ProductionBoxStatus.fromStorage(value);
+    } on FormatException {
+      if (value == ProductionBoxStatus.completed.storageValue) {
+        return ProductionBoxStatus.completed;
+      }
+      return ProductionBoxStatus.inTransit;
     }
-    return ProductionBoxStatus.inTransit;
   }
 
   WorkOrderModel? _orderByCode(String code) {

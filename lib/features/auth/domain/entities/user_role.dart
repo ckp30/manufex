@@ -5,7 +5,9 @@ enum UserRole {
   warehouseStaff,
   qualityControl,
   admin,
-  inventory;
+  inventory,
+  sales,
+  ppic;
 
   String get storageValue => switch (this) {
     UserRole.operator => 'operator',
@@ -13,6 +15,8 @@ enum UserRole {
     UserRole.qualityControl => 'quality_control',
     UserRole.admin => 'admin',
     UserRole.inventory => 'inventory',
+    UserRole.sales => 'sales',
+    UserRole.ppic => 'ppic',
   };
 
   /// Post-login landing for every floor role.
@@ -25,6 +29,8 @@ enum UserRole {
     UserRole.qualityControl => AppRoutes.quality,
     UserRole.admin => AppRoutes.catalog,
     UserRole.inventory => AppRoutes.inventory,
+    UserRole.sales => AppRoutes.sales,
+    UserRole.ppic => AppRoutes.ppic,
   };
 
   String get displayLabel => switch (this) {
@@ -33,6 +39,8 @@ enum UserRole {
     UserRole.qualityControl => 'Quality control',
     UserRole.admin => 'Admin',
     UserRole.inventory => 'Inventory',
+    UserRole.sales => 'Sales',
+    UserRole.ppic => 'PPIC',
   };
 
   static UserRole? fromStorage(String? value) {
@@ -42,6 +50,8 @@ enum UserRole {
       'quality_control' => UserRole.qualityControl,
       'admin' => UserRole.admin,
       'inventory' => UserRole.inventory,
+      'sales' => UserRole.sales,
+      'ppic' => UserRole.ppic,
       _ => null,
     };
   }

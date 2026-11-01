@@ -257,6 +257,8 @@ class _EmployeeForm extends StatelessWidget {
                 ),
                 DropdownMenuItem(value: 'admin', child: Text('Admin')),
                 DropdownMenuItem(value: 'inventory', child: Text('Inventory')),
+                DropdownMenuItem(value: 'sales', child: Text('Sales')),
+                DropdownMenuItem(value: 'ppic', child: Text('PPIC')),
               ],
               onChanged: portal.busy
                   ? null
@@ -296,6 +298,8 @@ String roleLabel(String role) {
     'quality_control' => 'Kendali mutu',
     'admin' => 'Admin',
     'inventory' => 'Inventory',
+    'sales' => 'Sales',
+    'ppic' => 'PPIC',
     _ => 'Operator produksi',
   };
 }

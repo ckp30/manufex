@@ -23,6 +23,8 @@ import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/core/supabase/tenant_local_guard.dart';
+import 'package:manufex/core/sop/audit_log_service.dart';
+import 'package:manufex/core/sop/sop_json_store.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_remote.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
@@ -32,8 +34,14 @@ import 'package:manufex/features/catalog/data/services/catalog_seed.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';
 import 'package:manufex/features/catalog/data/services/product_report_service.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
+import 'package:manufex/features/catalog/data/services/qc_inspection_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_claim_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_scan_service.dart';
+import 'package:manufex/features/ppic/data/ppic_service.dart';
+import 'package:manufex/features/production/data/services/floor_events_service.dart';
+import 'package:manufex/features/sales/data/sales_order_service.dart';
+import 'package:manufex/features/sop/data/sop_trial_seed.dart';
+import 'package:manufex/features/warehouse/data/services/warehouse_logistics_service.dart';
 import 'package:manufex/features/auth/data/datasources/auth_local_ds.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_service.dart';
 import 'package:manufex/features/production/data/datasources/packaging_type_local_service.dart';
@@ -68,6 +76,9 @@ Future<void> configureDependencies() async {
   sl.registerSingleton<SharedPreferences>(prefs);
   sl.registerSingleton(AppLanguage(prefs));
   sl.registerSingleton(CompanyFieldStore(preferences: prefs));
+  sl.registerLazySingleton(() => SopJsonStore(sl()));
+  sl.registerLazySingleton(() => AuditLogService(sl()));
+  sl.registerLazySingleton(() => SalesOrderService(sl(), sl()));
   sl.registerLazySingleton(
     () => const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -157,7 +168,12 @@ Future<void> configureDependencies() async {
     () => DatabaseBloatMaintenance(
       rpc: () =>
           sl<SupabaseGateway>().client.rpc(DatabaseBloatMaintenance.rpcName),
-      isReady: () => sl<SupabaseGateway>().isReady,
+      // RPC is granted to authenticated only; mock/local sessions skip it.
+      isReady: () {
+        final gateway = sl<SupabaseGateway>();
+        return gateway.isReady &&
+            gateway.client.auth.currentSession != null;
+      },
       isOnline: () => sl<ConnectivityService>().isOnline,
       onOnline: sl<ConnectivityService>().onStatusChanged,
       lastCheckedAt: () {
@@ -198,6 +214,31 @@ Future<void> configureDependencies() async {
   );
   sl.registerLazySingleton(
     () => WarehouseStockService(receipts: sl(), invoices: sl(), returns: sl()),
+  );
+  sl.registerLazySingleton(
+    () => WarehouseLogisticsService(
+      store: sl(),
+      boxes: sl(),
+      stock: sl(),
+      invoices: sl(),
+      salesOrders: sl(),
+      audit: sl(),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => FloorEventsService(store: sl(), workOrders: sl(), audit: sl()),
+  );
+  sl.registerLazySingleton(
+    () => QcInspectionService(store: sl(), boxes: sl(), audit: sl()),
+  );
+  sl.registerLazySingleton(
+    () => PpicService(
+      store: sl(),
+      bomDirectory: sl(),
+      workOrders: sl(),
+      salesOrders: sl(),
+      audit: sl(),
+    ),
   );
   sl.registerLazySingleton(
     () => WarehouseReceiptSync(
@@ -271,6 +312,17 @@ Future<void> configureDependencies() async {
       isReady: () => sl<SupabaseGateway>().isReady,
     ),
   );
+  sl.registerLazySingleton(
+    () => SopTrialSeed(
+      preferences: sl(),
+      store: sl(),
+      workOrders: sl(),
+      packagingTypes: sl(),
+      boxes: sl(),
+      products: sl(),
+      bomDirectory: sl(),
+    ),
+  );
   sl.registerLazySingleton(() => LabelTemplateStore(sl()));
   sl.registerLazySingleton<BoxLabelPrinter>(
     () => BluetoothLabelPrinter(printer: sl(), templates: sl()),
@@ -289,10 +341,14 @@ Future<void> configureDependencies() async {
       remoteDataSource: sl(),
       mockDataSource: sl(),
       localDataSource: sl(),
-      allowMockFallback: const bool.fromEnvironment(
-        'MANUFEX_ALLOW_MOCK_AUTH',
-        defaultValue: false,
-      ),
+      // Debug builds accept demo NIKs locally. Release needs an explicit
+      // dart-define so production never falls back to mock accounts.
+      allowMockFallback:
+          const bool.fromEnvironment(
+            'MANUFEX_ALLOW_MOCK_AUTH',
+            defaultValue: false,
+          ) ||
+          !const bool.fromEnvironment('dart.vm.product'),
     ),
   );
 

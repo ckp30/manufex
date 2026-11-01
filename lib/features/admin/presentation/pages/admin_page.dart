@@ -11,6 +11,8 @@ import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/admin/presentation/widgets/admin_catalog_panel.dart';
 import 'package:manufex/features/admin/presentation/widgets/admin_label_template_panel.dart';
 import 'package:manufex/features/admin/presentation/widgets/admin_shortage_panel.dart';
+import 'package:manufex/core/sop/audit_log_service.dart';
+import 'package:manufex/features/admin/presentation/widgets/admin_audit_panel.dart';
 import 'package:manufex/features/admin/presentation/widgets/admin_work_order_panel.dart';
 import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
@@ -30,7 +32,15 @@ import 'package:manufex/features/production/data/datasources/work_order_local_se
 import 'package:manufex/features/production/data/services/work_order_admin_service.dart';
 import 'package:manufex/features/production/domain/work_order_shortage.dart';
 
-enum AdminSection { workOrders, shortages, catalog, formula, history, label }
+enum AdminSection {
+  workOrders,
+  shortages,
+  catalog,
+  formula,
+  history,
+  label,
+  audit,
+}
 
 /// Admin home. Create work orders for production, and manage catalog products.
 class AdminPage extends StatefulWidget {
@@ -247,6 +257,9 @@ class _AdminPageState extends State<AdminPage> {
                   ],
                 ),
                 AdminSection.label => const AdminLabelTemplatePanel(),
+                AdminSection.audit => sl.isRegistered<AuditLogService>()
+                    ? const AdminAuditPanel()
+                    : const SizedBox.shrink(),
               },
             ],
           ),
@@ -298,6 +311,7 @@ class _SectionBar extends StatelessWidget {
       AdminSection.formula => text.formula,
       AdminSection.history => text.history,
       AdminSection.label => text.labelTemplate,
+      AdminSection.audit => 'Audit',
     };
   }
 }

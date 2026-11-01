@@ -42,7 +42,7 @@ void main() {
         resolveAccountId: () async => 'acct-1',
       ),
       fetchRemote: (_) async => remoteSnap,
-      isOnline: () => true,
+      isOnline: () async => true,
       clock: () => DateTime.utc(2026, 3, 1),
     );
 
@@ -72,7 +72,7 @@ void main() {
           warehouseReceivedUnits: 0,
         );
       },
-      isOnline: () => false,
+      isOnline: () async => false,
     );
 
     final snap = await service.loadPreferRemote();

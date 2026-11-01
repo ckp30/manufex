@@ -17,6 +17,8 @@ import 'package:manufex/features/production/presentation/widgets/batch_target_ca
 import 'package:manufex/features/production/presentation/widgets/box_history_list.dart';
 import 'package:manufex/features/production/presentation/widgets/box_progress_card.dart';
 import 'package:manufex/features/production/presentation/widgets/production_selectors.dart';
+import 'package:manufex/features/production/data/services/floor_events_service.dart';
+import 'package:manufex/features/production/presentation/widgets/floor_sop_actions.dart';
 import 'package:manufex/features/production/presentation/widgets/work_order_total_list.dart';
 
 class ProductionPage extends StatelessWidget {
@@ -135,6 +137,10 @@ class _Dashboard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
               ProductionSelectors(view: view),
+              if (sl.isRegistered<FloorEventsService>()) ...[
+                const SizedBox(height: 16),
+                FloorSopActions(view: view),
+              ],
               const SizedBox(height: 16),
               BatchTargetCard(view: view),
               const SizedBox(height: 16),

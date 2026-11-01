@@ -166,6 +166,9 @@ class WarehouseReceiptService {
     if (box.currentStatus == ProductionBoxStatus.inProduction) {
       throw const CacheException('This box is still in production.');
     }
+    if (box.currentStatus == ProductionBoxStatus.locked) {
+      throw const CacheException('This box is locked by QC quarantine.');
+    }
     return _manifestForBox(box);
   }
 
@@ -178,6 +181,9 @@ class WarehouseReceiptService {
     }
     if (box.currentStatus == ProductionBoxStatus.inProduction) {
       throw const CacheException('This box is still in production.');
+    }
+    if (box.currentStatus == ProductionBoxStatus.locked) {
+      throw const CacheException('This box is locked by QC quarantine.');
     }
     final now = _clock();
     final existing = _inbounds.findByProductionBox(box.id);

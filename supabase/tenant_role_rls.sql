@@ -44,7 +44,7 @@ begin
       values
         (
           'work_orders',
-          array['operator', 'admin']::text[]
+          array['operator', 'admin', 'ppic']::text[]
         ),
         (
           'packaging_types',
@@ -52,7 +52,7 @@ begin
         ),
         (
           'production_boxes',
-          array['operator', 'admin']::text[]
+          array['operator', 'admin', 'quality_control']::text[]
         ),
         (
           'catalog_products',
@@ -80,15 +80,15 @@ begin
         ),
         (
           'units_of_measure',
-          array['inventory', 'admin']::text[]
+          array['inventory', 'admin', 'ppic']::text[]
         ),
         (
           'inventory_items',
-          array['inventory', 'admin']::text[]
+          array['inventory', 'admin', 'ppic']::text[]
         ),
         (
           'bills_of_materials',
-          array['inventory', 'admin']::text[]
+          array['inventory', 'admin', 'ppic']::text[]
         )
     ) as t(table_name, roles)
   loop

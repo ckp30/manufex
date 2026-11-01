@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +6,9 @@ import 'package:manufex/app/branding/box_mark.dart';
 import 'package:manufex/app/branding/manufex_loading.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/router/routes.dart';
+import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/core/constants/app_constants.dart';
+import 'package:manufex/features/auth/data/datasources/auth_mock_ds.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 
 class LoginPage extends StatefulWidget {
@@ -165,6 +168,20 @@ class _LoginPageState extends State<LoginPage> {
                                   )
                                 : Text(text.signIn),
                           ),
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              text.indonesian
+                                  ? 'Demo NIK (debug): 1001–1007 / sandi ${AuthMockDataSource.demoPassword}\n'
+                                        '1006=Sales · 1007=PPIC'
+                                  : 'Demo NIK (debug): 1001–1007 / password ${AuthMockDataSource.demoPassword}\n'
+                                        '1006=Sales · 1007=PPIC',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           Wrap(
                             alignment: WrapAlignment.center,

@@ -14,9 +14,11 @@ import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_lo
 import 'package:manufex/features/warehouse/data/datasources/warehouse_invoice_local_service.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_return_local_service.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_service.dart';
+import 'package:manufex/features/warehouse/data/services/warehouse_logistics_service.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_stock_service.dart';
 import 'package:manufex/features/warehouse/domain/entities/warehouse_manifest.dart';
 import 'package:manufex/features/warehouse/genui/warehouse_search_panel.dart';
+import 'package:manufex/features/warehouse/presentation/widgets/warehouse_logistics_panel.dart';
 
 class WarehousePage extends StatefulWidget {
   const WarehousePage({super.key});
@@ -113,6 +115,10 @@ class _WarehousePageState extends State<WarehousePage> {
             ),
             const SizedBox(height: 16),
             WarehouseSearchPanel(stock: _stock),
+            if (sl.isRegistered<WarehouseLogisticsService>()) ...[
+              const SizedBox(height: 22),
+              const WarehouseLogisticsPanel(),
+            ],
             const SizedBox(height: 22),
             _SectionTitle(title: text.inbound, count: checks.length),
             const SizedBox(height: 10),

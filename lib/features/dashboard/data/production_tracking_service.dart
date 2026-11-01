@@ -18,7 +18,7 @@ class ProductionTrackingService {
     required WarehouseInboundLocalService inbounds,
     TenantContext? tenant,
     Future<ProductionTrackingSnapshot> Function(String accountId)? fetchRemote,
-    bool Function()? isOnline,
+    Future<bool> Function()? isOnline,
     DateTime Function()? clock,
   }) : _workOrders = workOrders,
        _boxes = boxes,
@@ -26,7 +26,7 @@ class ProductionTrackingService {
        _inbounds = inbounds,
        _tenant = tenant,
        _fetchRemote = fetchRemote,
-       _isOnline = isOnline ?? (() => false),
+       _isOnline = isOnline ?? (() async => false),
        _clock = clock ?? DateTime.now;
 
   final WorkOrderLocalService _workOrders;
@@ -36,7 +36,7 @@ class ProductionTrackingService {
   final TenantContext? _tenant;
   final Future<ProductionTrackingSnapshot> Function(String accountId)?
   _fetchRemote;
-  final bool Function() _isOnline;
+  final Future<bool> Function() _isOnline;
   final DateTime Function() _clock;
 
   /// Synchronous local-only snapshot (tests + offline first paint).
@@ -97,7 +97,7 @@ class ProductionTrackingService {
     final tenant = _tenant;
     final fetchRemote = _fetchRemote;
     if (tenant == null || fetchRemote == null) return local;
-    if (!tenant.hasSession || !_isOnline()) return local;
+    if (!tenant.hasSession || !await _isOnline()) return local;
     try {
       final accountId = await tenant.accountId();
       if (accountId == null || accountId.isEmpty) return local;

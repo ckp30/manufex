@@ -50,7 +50,15 @@ create table if not exists public.production_boxes (
     current_counter >= 0 and current_counter <= max_capacity
   ),
   constraint production_boxes_box_number_positive check (box_number > 0),
-  constraint production_boxes_status_check check (status in ('In-Transit', 'Completed')),
+  constraint production_boxes_status_check check (
+    status in (
+      'In-Production',
+      'In-Transit',
+      'Completed',
+      'Locked',
+      'QC-Passed'
+    )
+  ),
   constraint production_boxes_variance_reason_not_blank check (
     variance_reason is null or char_length(btrim(variance_reason)) > 0
   )
@@ -70,6 +78,19 @@ create index if not exists production_boxes_updated_at_idx
 
 create index if not exists production_boxes_status_idx
   on public.production_boxes (status);
+
+alter table public.production_boxes
+  drop constraint if exists production_boxes_status_check;
+alter table public.production_boxes
+  add constraint production_boxes_status_check check (
+    status in (
+      'In-Production',
+      'In-Transit',
+      'Completed',
+      'Locked',
+      'QC-Passed'
+    )
+  );
 
 comment on table public.work_orders is
   'Work orders. The app creates and updates them when online.';
@@ -99,7 +120,13 @@ alter table public.work_orders
   drop constraint if exists work_orders_status_check;
 alter table public.work_orders
   add constraint work_orders_status_check
-  check (status in ('open', 'in_progress', 'closed'));
+  check (status in (
+    'open',
+    'in_progress',
+    'closed',
+    'pending_planning',
+    'released'
+  ));
 
 alter table public.packaging_types
   add column if not exists code text not null default '',
@@ -1106,7 +1133,15 @@ create table if not exists public.employees (
   constraint employees_email_not_blank check (char_length(btrim(email)) > 0),
   constraint employees_phone_not_blank check (char_length(btrim(phone)) > 0),
   constraint employees_role_check check (
-    role in ('operator', 'warehouse_staff', 'quality_control', 'admin', 'inventory')
+    role in (
+      'operator',
+      'warehouse_staff',
+      'quality_control',
+      'admin',
+      'inventory',
+      'sales',
+      'ppic'
+    )
   )
 );
 
@@ -1115,7 +1150,15 @@ alter table public.employees
 
 alter table public.employees drop constraint if exists employees_role_check;
 alter table public.employees add constraint employees_role_check check (
-  role in ('operator', 'warehouse_staff', 'quality_control', 'admin', 'inventory')
+  role in (
+    'operator',
+    'warehouse_staff',
+    'quality_control',
+    'admin',
+    'inventory',
+    'sales',
+    'ppic'
+  )
 );
 
 alter table public.employees drop constraint if exists employees_auth_user_unique;

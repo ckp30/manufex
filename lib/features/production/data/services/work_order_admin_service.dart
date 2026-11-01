@@ -82,7 +82,7 @@ class WorkOrderAdminService {
       productName: fields.product,
       barcode: fields.code,
       targetQuantity: targetQuantity,
-      status: WorkOrderStatus.open,
+      status: WorkOrderStatus.released,
       createdAt: now,
       updatedAt: now,
     );

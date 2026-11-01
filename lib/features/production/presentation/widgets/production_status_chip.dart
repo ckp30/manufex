@@ -19,6 +19,14 @@ class ProductionStatusChip extends StatelessWidget {
       ),
       ProductionBoxStatus.inTransit => (text.boxStatusReady(), AppColors.mint),
       ProductionBoxStatus.completed => (text.boxStatusDone(), AppColors.indigo),
+      ProductionBoxStatus.locked => (
+        text.indonesian ? 'Terkunci QC' : 'QC locked',
+        AppColors.rose,
+      ),
+      ProductionBoxStatus.qcPassed => (
+        text.indonesian ? 'Lolos QC' : 'QC passed',
+        AppColors.mint,
+      ),
     };
     return _ToneChip(label: label, color: color);
   }
@@ -36,6 +44,14 @@ class WorkOrderStatusChip extends StatelessWidget {
       WorkOrderStatus.open => (
         text.indonesian ? 'Terbuka' : 'Open',
         AppColors.textMuted,
+      ),
+      WorkOrderStatus.pendingPlanning => (
+        text.indonesian ? 'Menunggu PPIC' : 'Pending planning',
+        AppColors.amber,
+      ),
+      WorkOrderStatus.released => (
+        text.indonesian ? 'Dirilis' : 'Released',
+        AppColors.indigo,
       ),
       WorkOrderStatus.inProgress => (
         text.indonesian ? 'Berjalan' : 'In progress',

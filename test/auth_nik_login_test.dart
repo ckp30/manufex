@@ -49,8 +49,43 @@ void main() {
 
     expect(result.isRight(), isTrue);
     result.fold((_) {}, (user) {
-      expect(user.username, 'operator');
+      expect(user.username, '1001');
       expect(user.role, UserRole.operator);
+    });
+  });
+
+  test('demo NIK works when cloud rejects but mock fallback is on', () async {
+    final auth = await repository(
+      remote: _FailingRemote(),
+      allowMockFallback: true,
+    );
+
+    final result = await auth.login(
+      username: '1006',
+      password: AuthMockDataSource.demoPassword,
+    );
+
+    expect(result.isRight(), isTrue);
+    result.fold((_) {}, (user) {
+      expect(user.username, '1006');
+      expect(user.role, UserRole.sales);
+    });
+  });
+
+  test('demo PPIC NIK maps to ppic workspace role', () async {
+    final auth = await repository(
+      remote: _OfflineRemote(),
+      allowMockFallback: true,
+    );
+
+    final result = await auth.login(
+      username: '1007',
+      password: AuthMockDataSource.demoPassword,
+    );
+
+    expect(result.isRight(), isTrue);
+    result.fold((_) {}, (user) {
+      expect(user.role, UserRole.ppic);
     });
   });
 

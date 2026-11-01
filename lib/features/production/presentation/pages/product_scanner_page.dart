@@ -401,7 +401,7 @@ class _BarcodeSearchDialogState extends State<_BarcodeSearchDialog> {
     final needle = _query.text.trim().toLowerCase();
     final open = [
       for (final order in widget.orders)
-        if (order.status != WorkOrderStatus.closed &&
+        if (order.status.isFloorReady &&
             order.barcode.trim().isNotEmpty)
           order,
     ]..sort((a, b) => a.productName.compareTo(b.productName));

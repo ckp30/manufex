@@ -123,7 +123,7 @@ class ProductionFloorSeed {
     } else if (filling || boxes.isNotEmpty) {
       status = WorkOrderStatus.inProgress;
     } else {
-      status = WorkOrderStatus.open;
+      status = WorkOrderStatus.released;
     }
     final barcode = (row['barcode'] as String?)?.trim() ?? '';
     return WorkOrderModel(

@@ -54,6 +54,17 @@ class AppStrings {
       indonesian ? 'Cache tidak terhapus.' : 'Could not clear the cache.';
   String get clearCacheDone =>
       indonesian ? 'Cache dihapus.' : 'Cache cleared.';
+  String get reloadDummyData =>
+      indonesian ? 'Muat ulang data dummy' : 'Reload dummy data';
+  String get reloadDummyDataBody => indonesian
+      ? 'Menghapus data trial lokal lalu mengisi ulang WO, SO, BOM, dan event SOP sample. Sesi login tetap aktif. Data server tidak berubah.'
+      : 'Clears local trial data and reseeds sample WO, SO, BOM, and SOP events. You stay signed in. Server data is unchanged.';
+  String get reloadDummyDataDone => indonesian
+      ? 'Data dummy dimuat ulang.'
+      : 'Dummy data reloaded.';
+  String get reloadDummyDataFailed => indonesian
+      ? 'Data dummy gagal dimuat ulang.'
+      : 'Could not reload dummy data.';
   String get versionBody => indonesian
       ? 'Versi yang terpasang di perangkat ini.'
       : 'The version installed on this device.';
@@ -124,6 +135,8 @@ class AppStrings {
     UserRole.qualityControl => indonesian ? 'Kendali mutu' : 'Quality control',
     UserRole.admin => 'Admin',
     UserRole.inventory => indonesian ? 'Inventory' : 'Inventory',
+    UserRole.sales => 'Sales',
+    UserRole.ppic => 'PPIC',
   };
 
   String get productionLine => indonesian ? 'Lini produksi' : 'Production Line';
@@ -168,10 +181,14 @@ class AppStrings {
     UserRole.admin => indonesian ? 'Buka katalog' : 'Open catalog',
     UserRole.inventory =>
       indonesian ? 'Buka inventory' : 'Open inventory',
+    UserRole.sales => indonesian ? 'Buka sales' : 'Open sales',
+    UserRole.ppic => indonesian ? 'Buka PPIC' : 'Open PPIC',
   };
   String boxStatusLabel(String status) => switch (status) {
     'In-Production' => indonesian ? 'Produksi' : 'In production',
     'In-Transit' => indonesian ? 'Transit' : 'In transit',
+    'Locked' => indonesian ? 'Terkunci QC' : 'QC locked',
+    'QC-Passed' => indonesian ? 'Lolos QC' : 'QC passed',
     'Completed' => indonesian ? 'Selesai' : 'Completed',
     _ => status,
   };

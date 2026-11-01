@@ -78,7 +78,7 @@ class ProductionView extends Equatable {
   bool get canScan {
     if (packaging == null) return false;
     for (final order in workOrders) {
-      if (order.status != WorkOrderStatus.closed) return true;
+      if (order.status.isFloorReady) return true;
     }
     return false;
   }

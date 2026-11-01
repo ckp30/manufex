@@ -18,9 +18,36 @@ SDK Dart: `^3.13.3`. Versi aplikasi: `1.0.0+1`.
 
 ## Login lantai (produksi)
 
-Login memakai **NIK karyawan** + kata sandi dari email undangan Studio (Supabase Auth). Role workspace mengikuti `employees.role` (`operator`, `warehouse_staff`, `quality_control`, `admin`, `inventory`).
+Login memakai **NIK karyawan** + kata sandi dari email undangan Studio (Supabase Auth). Role workspace mengikuti `employees.role` (`operator`, `warehouse_staff`, `quality_control`, `admin`, `inventory`, `sales`, `ppic`).
 
-Akun demo lokal (`operator` / `admin` / …) **tidak aktif di build produksi**. Hanya untuk tes/dev dengan:
+### Data dummy trial SOP
+
+Pada install baru (belum ada seed suppress), `SopTrialSeed` mengisi data lokal untuk trial-and-error:
+
+- Packaging `12 pcs` + Mix Box
+- WO: `WO-TRIAL-001` (released), `002` (in progress), `003` (pending planning), `004` (closed)
+- Box: open / In-Transit (QC) / QC-Passed / Locked
+- SO: pending, confirmed, delayed + buyer Acme / Nusantara
+- PR, pick list, lokasi rak, issue/downtime/scrap sample
+- Inventory + BOM aktif `Aluminum Housing` (stok bahan sengaja kurang untuk uji MRP)
+
+Hapus app data / clear storage untuk mengulang seed. Flag `manufex_suppress_demo_seed` menonaktifkan seed.
+
+### Demo NIK (debug / mock)
+
+Di **debug build**, jika NIK tidak ada di Supabase, app menerima akun demo lokal (NIK numerik + sandi bersama):
+
+| NIK | Peran | Kata sandi |
+| --- | --- | --- |
+| `1001` | Operator | `manufex123` |
+| `1002` | Admin | `manufex123` |
+| `1003` | Quality control | `manufex123` |
+| `1004` | Warehouse | `manufex123` |
+| `1005` | Inventory | `manufex123` |
+| `1006` | Sales | `manufex123` |
+| `1007` | PPIC | `manufex123` |
+
+Release build menolak mock kecuali dijalankan dengan:
 
 ```bash
 flutter run --dart-define=MANUFEX_ALLOW_MOCK_AUTH=true
@@ -69,6 +96,8 @@ Setiap peran hanya boleh membuka dashboard bersama plus workspace-nya sendiri. P
 | Quality control | `/dashboard`, `/quality` |
 | Admin | `/dashboard`, `/catalog` |
 | Inventory | `/dashboard`, `/inventory` |
+| Sales | `/dashboard`, `/sales` |
+| PPIC | `/dashboard`, `/ppic` |
 | Semua (setelah login) | `/settings`, legal |
 
 Perangkat non-ponsel yang membuka rute lantai dialihkan ke `/mobile-only`.

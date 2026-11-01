@@ -19,6 +19,7 @@ import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
+import 'package:manufex/features/sop/sop_checklist.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
 
 /// Post-login landing: production KPIs, WO progress, and role workspace CTA.
@@ -106,6 +107,10 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
               _DailyProgressCard(snapshot: _snapshot, text: text),
               const SizedBox(height: 12),
               _KpiGrid(snapshot: _snapshot, text: text, role: user?.role),
+              if (user?.role != null) ...[
+                const SizedBox(height: 16),
+                SopChecklistCard(role: user!.role),
+              ],
               const SizedBox(height: 16),
               if (user != null) ...[
                 _WorkspaceCta(role: user.role, text: text),
@@ -481,6 +486,8 @@ class _WorkspaceCta extends StatelessWidget {
       UserRole.qualityControl => Icons.verified_rounded,
       UserRole.admin => Icons.admin_panel_settings_rounded,
       UserRole.inventory => Icons.inventory_rounded,
+      UserRole.sales => Icons.point_of_sale_rounded,
+      UserRole.ppic => Icons.calendar_month_rounded,
     };
   }
 }

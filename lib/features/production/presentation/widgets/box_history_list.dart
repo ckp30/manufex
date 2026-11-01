@@ -78,6 +78,14 @@ class _HistoryRow extends StatelessWidget {
       ),
       ProductionBoxStatus.inTransit => (text.boxStatusReady(), AppColors.mint),
       ProductionBoxStatus.completed => (text.boxStatusDone(), AppColors.indigo),
+      ProductionBoxStatus.locked => (
+        text.indonesian ? 'Terkunci QC' : 'QC locked',
+        AppColors.rose,
+      ),
+      ProductionBoxStatus.qcPassed => (
+        text.indonesian ? 'Lolos QC' : 'QC passed',
+        AppColors.mint,
+      ),
     };
     return Container(
       padding: const EdgeInsets.all(12),
@@ -186,5 +194,7 @@ DateTime _when(ProductionBox box) {
     ProductionBoxStatus.inTransit => box.inTransitAt ?? box.updatedAt,
     ProductionBoxStatus.completed => box.completedAt ?? box.updatedAt,
     ProductionBoxStatus.inProduction => box.updatedAt,
+    ProductionBoxStatus.locked => box.updatedAt,
+    ProductionBoxStatus.qcPassed => box.inTransitAt ?? box.updatedAt,
   };
 }

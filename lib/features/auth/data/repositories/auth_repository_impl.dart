@@ -32,22 +32,10 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) async {
     try {
-      final UserModel user;
-      if (_remoteDataSource.isReady) {
-        user = await _remoteDataSource.authenticate(
-          username: username,
-          password: password,
-        );
-      } else if (allowMockFallback) {
-        user = await _mockDataSource.authenticate(
-          username: username,
-          password: password,
-        );
-      } else {
-        throw const AuthException(
-          'Cloud login is unavailable. Check the connection and try again.',
-        );
-      }
+      final user = await _authenticate(
+        username: username,
+        password: password,
+      );
       await _localDataSource.persistSession(user);
       return Right(user.toEntity());
     } on AuthException catch (error) {
@@ -55,6 +43,37 @@ class AuthRepositoryImpl implements AuthRepository {
     } on CacheException catch (error) {
       return Left(CacheFailure(error.message));
     }
+  }
+
+  Future<UserModel> _authenticate({
+    required String username,
+    required String password,
+  }) async {
+    if (_remoteDataSource.isReady) {
+      try {
+        return await _remoteDataSource.authenticate(
+          username: username,
+          password: password,
+        );
+      } on AuthException {
+        // Debug / explicit mock builds: accept demo NIKs even when Supabase is
+        // configured, so SOP roles can be exercised without Studio invites.
+        if (!allowMockFallback) rethrow;
+        return _mockDataSource.authenticate(
+          username: username,
+          password: password,
+        );
+      }
+    }
+    if (allowMockFallback) {
+      return _mockDataSource.authenticate(
+        username: username,
+        password: password,
+      );
+    }
+    throw const AuthException(
+      'Cloud login is unavailable. Check the connection and try again.',
+    );
   }
 
   @override

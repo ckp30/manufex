@@ -13,8 +13,12 @@ void main() {
     expect(UserRole.qualityControl.storageValue, 'quality_control');
     expect(UserRole.admin.storageValue, 'admin');
     expect(UserRole.inventory.storageValue, 'inventory');
+    expect(UserRole.sales.storageValue, 'sales');
+    expect(UserRole.ppic.storageValue, 'ppic');
     expect(UserRole.inventory.homePath, AppRoutes.dashboard);
     expect(UserRole.inventory.workspacePath, AppRoutes.inventory);
+    expect(UserRole.sales.workspacePath, AppRoutes.sales);
+    expect(UserRole.ppic.workspacePath, AppRoutes.ppic);
     expect(UserRole.admin.homePath, AppRoutes.dashboard);
     expect(UserRole.admin.workspacePath, AppRoutes.catalog);
     expect(UserRole.qualityControl.homePath, AppRoutes.dashboard);
@@ -137,6 +141,46 @@ void main() {
     );
     expect(
       redirectForAuth(authState: authed, location: AppRoutes.catalog),
+      AppRoutes.unauthorized,
+    );
+  });
+
+  test('sales land on dashboard and open sales workspace', () {
+    const user = User(
+      id: '6',
+      name: 'Sales',
+      username: 'sales',
+      role: UserRole.sales,
+    );
+    const authed = AuthAuthenticated(user);
+
+    expect(homePathFor(user.role), AppRoutes.dashboard);
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.sales),
+      isNull,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.production),
+      AppRoutes.unauthorized,
+    );
+  });
+
+  test('ppic land on dashboard and open ppic workspace', () {
+    const user = User(
+      id: '7',
+      name: 'PPIC',
+      username: 'ppic',
+      role: UserRole.ppic,
+    );
+    const authed = AuthAuthenticated(user);
+
+    expect(homePathFor(user.role), AppRoutes.dashboard);
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.ppic),
+      isNull,
+    );
+    expect(
+      redirectForAuth(authState: authed, location: AppRoutes.warehouse),
       AppRoutes.unauthorized,
     );
   });

@@ -13,6 +13,7 @@ import 'package:manufex/features/auth/presentation/pages/mobile_only_page.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/catalog/data/services/catalog_seed.dart';
 import 'package:manufex/features/production/data/services/production_floor_seed.dart';
+import 'package:manufex/features/sop/data/sop_trial_seed.dart';
 import 'package:manufex/subscription/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,6 +43,7 @@ Future<void> bootstrapManufex() async {
   if (!suppressDemoSeed) {
     await sl<ProductionFloorSeed>().applyIfEmpty();
     await sl<CatalogSeed>().applyIfEmpty();
+    await sl<SopTrialSeed>().applyIfEmpty();
   }
   final auth = sl<AuthBloc>();
   // Listen before AuthStarted so the restored session can kick off sync.

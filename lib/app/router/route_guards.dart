@@ -9,6 +9,8 @@ const _allowedByRole = <UserRole, Set<String>>{
   UserRole.qualityControl: {AppRoutes.dashboard, AppRoutes.quality},
   UserRole.admin: {AppRoutes.dashboard, AppRoutes.catalog},
   UserRole.inventory: {AppRoutes.dashboard, AppRoutes.inventory},
+  UserRole.sales: {AppRoutes.dashboard, AppRoutes.sales},
+  UserRole.ppic: {AppRoutes.dashboard, AppRoutes.ppic},
 };
 
 const _floorRootPaths = <String>{
@@ -19,6 +21,8 @@ const _floorRootPaths = <String>{
   AppRoutes.inventory,
   AppRoutes.catalog,
   AppRoutes.quality,
+  AppRoutes.sales,
+  AppRoutes.ppic,
   AppRoutes.unauthorized,
   AppRoutes.mobileOnly,
   AppRoutes.settings,

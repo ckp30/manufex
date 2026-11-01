@@ -18,10 +18,12 @@ import 'package:manufex/features/bom/presentation/pages/inventory_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_control_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_scanner_page.dart';
 import 'package:manufex/features/dashboard/presentation/pages/tracking_dashboard_page.dart';
+import 'package:manufex/features/ppic/presentation/pages/ppic_page.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
 import 'package:manufex/features/production/presentation/pages/product_scanner_page.dart';
 import 'package:manufex/features/production/presentation/pages/production_page.dart';
 import 'package:manufex/features/production/presentation/widgets/production_print_listener.dart';
+import 'package:manufex/features/sales/presentation/pages/sales_page.dart';
 import 'package:manufex/features/warehouse/presentation/pages/warehouse_manifest_page.dart';
 import 'package:manufex/features/warehouse/presentation/pages/warehouse_outbound_page.dart';
 import 'package:manufex/features/warehouse/presentation/pages/warehouse_page.dart';
@@ -121,6 +123,14 @@ GoRouter createAppRouter({
             builder: (context, state) => const QualityScannerPage(),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.sales,
+        builder: (context, state) => const SalesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.ppic,
+        builder: (context, state) => const PpicPage(),
       ),
       GoRoute(
         path: AppRoutes.unauthorized,

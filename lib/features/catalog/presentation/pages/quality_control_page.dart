@@ -14,7 +14,9 @@ import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
+import 'package:manufex/features/catalog/data/services/qc_inspection_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_scan_service.dart';
+import 'package:manufex/features/catalog/presentation/widgets/qc_inspection_panel.dart';
 import 'package:manufex/features/catalog/presentation/widgets/reject_history_list.dart';
 import 'package:manufex/features/production/presentation/widgets/bluetooth_printer_sheet.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -194,6 +196,10 @@ class _QualityControlPageState extends State<QualityControlPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
+              if (sl.isRegistered<QcInspectionService>()) ...[
+                const QcInspectionPanel(),
+                const SizedBox(height: 20),
+              ],
               InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: _showPrinterSheet,

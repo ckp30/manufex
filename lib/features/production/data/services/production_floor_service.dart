@@ -492,9 +492,46 @@ class ProductionFloorService {
     final produced = _produced(workOrderId);
     if (produced >= current.targetQuantity) {
       await _setStatus(workOrderId, WorkOrderStatus.closed);
-    } else if (produced > 0 && current.status == WorkOrderStatus.open) {
+    } else if (produced > 0 && current.status.canStart) {
       await _setStatus(workOrderId, WorkOrderStatus.inProgress);
     }
+  }
+
+  /// Explicit Start WO for released (or legacy open) work orders.
+  Future<FloorSnapshot> startWorkOrder(String workOrderId) async {
+    final current = _workOrders.getById(workOrderId);
+    if (current == null) {
+      throw const NotFoundException('Work order not found.');
+    }
+    if (!current.status.canStart) {
+      throw CacheException(
+        'Work order ${current.woNumber} cannot be started from ${current.status.storageValue}.',
+      );
+    }
+    await _setStatus(workOrderId, WorkOrderStatus.inProgress);
+    _scheduleSync();
+    return load(workOrderId: workOrderId);
+  }
+
+  Future<FloorSnapshot> completeWorkOrder(String workOrderId) async {
+    final current = _workOrders.getById(workOrderId);
+    if (current == null) {
+      throw const NotFoundException('Work order not found.');
+    }
+    if (current.status == WorkOrderStatus.closed) {
+      return load(workOrderId: workOrderId);
+    }
+    final produced = _produced(workOrderId);
+    if (produced < current.targetQuantity) {
+      throw CacheException(
+        'WO ${current.woNumber} belum memenuhi target '
+        '($produced/${current.targetQuantity}). '
+        'Complete hanya diizinkan setelah target tercapai.',
+      );
+    }
+    await _setStatus(workOrderId, WorkOrderStatus.closed);
+    _scheduleSync();
+    return load(workOrderId: workOrderId);
   }
 
   ProductionLabel _label(ProductionBoxModel box) {
