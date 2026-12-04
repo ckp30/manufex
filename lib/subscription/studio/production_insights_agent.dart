@@ -1,25 +1,57 @@
 import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 
-enum InsightPrompt {
-  summary,
-  rejects,
-  laggingOrders,
-}
+import 'package:flutter/material.dart';
 
-class InsightMessage {
-  const InsightMessage({
-    required this.role,
-    required this.text,
-    this.at,
+enum InsightPrompt { summary, rejects, laggingOrders }
+
+enum InsightTone { neutral, positive, warning, danger }
+
+class InsightMetric {
+  const InsightMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.caption,
+    this.tone = InsightTone.neutral,
   });
 
-  final InsightRole role;
-  final String text;
-  final DateTime? at;
+  final String label;
+  final String value;
+  final String? caption;
+  final InsightTone tone;
+  final IconData icon;
 }
 
-enum InsightRole { user, agent }
+class InsightSection {
+  const InsightSection({
+    required this.title,
+    required this.items,
+    required this.icon,
+    this.tone = InsightTone.neutral,
+  });
+
+  final String title;
+  final List<String> items;
+  final InsightTone tone;
+  final IconData icon;
+}
+
+class InsightViewData {
+  const InsightViewData({
+    required this.prompt,
+    required this.title,
+    required this.summary,
+    required this.metrics,
+    required this.sections,
+  });
+
+  final InsightPrompt prompt;
+  final String title;
+  final String summary;
+  final List<InsightMetric> metrics;
+  final List<InsightSection> sections;
+}
 
 /// Deterministic production insights for Studio (no external LLM).
 class ProductionInsightsAgent {
@@ -57,11 +89,10 @@ class ProductionInsightsAgent {
     };
   }
 
-  String respond({
+  InsightViewData buildView({
     required ProductionTrackingSnapshot snapshot,
     required InsightPrompt prompt,
   }) {
-    // Keep payload construction so future LLM wiring stays aligned.
     snapshotPayload(snapshot);
     return switch (prompt) {
       InsightPrompt.summary => _summary(snapshot),
@@ -78,87 +109,296 @@ class ProductionInsightsAgent {
     };
   }
 
-  String _summary(ProductionTrackingSnapshot snapshot) {
+  InsightViewData _summary(ProductionTrackingSnapshot snapshot) {
     final empty =
         snapshot.activeWorkOrders == 0 &&
         snapshot.closedWorkOrders == 0 &&
         snapshot.completedBoxes == 0 &&
         snapshot.rejectUnits == 0;
     if (empty) {
-      return 'Belum ada data produksi yang tersinkron dari lantai. '
-          'Pastikan karyawan sudah sync work order dan box di aplikasi mobile.';
+      return const InsightViewData(
+        prompt: InsightPrompt.summary,
+        title: 'Ringkasan Produksi',
+        summary:
+            'Belum ada data produksi yang tersinkron dari lantai produksi.',
+        metrics: [],
+        sections: [
+          InsightSection(
+            title: 'Langkah Selanjutnya',
+            icon: Icons.sync_outlined,
+            tone: InsightTone.warning,
+            items: [
+              'Pastikan karyawan melakukan sinkronisasi work order dan box dari aplikasi mobile.',
+            ],
+          ),
+        ],
+      );
     }
 
     final pct = (snapshot.dailyProgress * 100).round();
-    final lines = <String>[
-      'Ringkasan produksi: $pct% dari target harian '
-          '(${snapshot.dailyProducedQuantity}/${snapshot.dailyTargetQuantity} unit) '
-          'pada ${snapshot.dailyOrderCount} WO relevan.',
-      'Pipeline box: ${snapshot.openBoxes} terbuka, '
-          '${snapshot.inTransitBoxes} dalam perjalanan, '
-          '${snapshot.completedBoxes} selesai. '
-          'Gudang menerima ${snapshot.warehouseReceivedUnits} unit.',
+    final lagging = _laggingOrders(snapshot);
+    final sections = <InsightSection>[
+      InsightSection(
+        title: 'Pipeline Box',
+        icon: Icons.inventory_2_outlined,
+        items: [
+          '${snapshot.openBoxes} box terbuka sedang diproses.',
+          '${snapshot.inTransitBoxes} box dalam perjalanan.',
+          '${snapshot.completedBoxes} box selesai, gudang menerima ${snapshot.warehouseReceivedUnits} unit.',
+        ],
+      ),
     ];
+
     if (snapshot.rejectUnits > 0) {
-      lines.add(
-        'Ada ${snapshot.rejectUnits} unit reject '
-        '(antrian repair: ${snapshot.repairWaiting} menunggu, '
-        '${snapshot.repairing} dikerjakan, ${snapshot.repairDone} selesai).',
+      sections.add(
+        InsightSection(
+          title: 'Kualitas & Repair',
+          icon: Icons.build_circle_outlined,
+          tone: InsightTone.warning,
+          items: [
+            '${snapshot.rejectUnits} unit reject tercatat.',
+            'Repair: ${snapshot.repairWaiting} menunggu, ${snapshot.repairing} dikerjakan, ${snapshot.repairDone} selesai.',
+          ],
+        ),
       );
     } else {
-      lines.add('Tidak ada unit reject yang tercatat pada periode ini.');
+      sections.add(
+        const InsightSection(
+          title: 'Kualitas & Repair',
+          icon: Icons.verified_outlined,
+          tone: InsightTone.positive,
+          items: ['Tidak ada unit reject tercatat pada periode ini.'],
+        ),
+      );
     }
-    final lagging = _laggingOrders(snapshot);
+
     if (lagging.isNotEmpty) {
-      lines.add(
-        'Perhatian: ${lagging.length} WO masih jauh dari target '
-        '(${lagging.take(3).map((o) => o.woNumber).join(', ')}'
-        '${lagging.length > 3 ? ', …' : ''}).',
+      sections.add(
+        InsightSection(
+          title: 'Perlu Perhatian',
+          icon: Icons.warning_amber_rounded,
+          tone: InsightTone.warning,
+          items: [
+            '${lagging.length} WO masih di bawah 70% target: ${lagging.take(3).map((o) => o.woNumber).join(', ')}${lagging.length > 3 ? ', …' : ''}.',
+          ],
+        ),
       );
     } else if (snapshot.activeWorkOrders > 0) {
-      lines.add('WO aktif relatif seimbang terhadap target.');
+      sections.add(
+        const InsightSection(
+          title: 'Status WO',
+          icon: Icons.check_circle_outline,
+          tone: InsightTone.positive,
+          items: ['WO aktif relatif seimbang terhadap target.'],
+        ),
+      );
     }
-    return lines.join(' ');
+
+    return InsightViewData(
+      prompt: InsightPrompt.summary,
+      title: 'Ringkasan Produksi',
+      summary:
+          'Progres harian mencapai $pct% dari target ${snapshot.dailyTargetQuantity} unit pada ${snapshot.dailyOrderCount} WO relevan.',
+      metrics: [
+        InsightMetric(
+          label: 'Progres Harian',
+          value: '$pct%',
+          caption:
+              '${snapshot.dailyProducedQuantity}/${snapshot.dailyTargetQuantity} unit',
+          tone: pct >= 70 ? InsightTone.positive : InsightTone.warning,
+          icon: Icons.trending_up_rounded,
+        ),
+        InsightMetric(
+          label: 'WO Aktif',
+          value: '${snapshot.activeWorkOrders}',
+          caption: '${snapshot.closedWorkOrders} WO selesai',
+          icon: Icons.assignment_outlined,
+        ),
+        InsightMetric(
+          label: 'Reject',
+          value: '${snapshot.rejectUnits}',
+          caption: snapshot.rejectUnits > 0 ? 'Perlu monitoring' : 'Terkendali',
+          tone: snapshot.rejectUnits > 0
+              ? InsightTone.warning
+              : InsightTone.positive,
+          icon: Icons.report_gmailerrorred_outlined,
+        ),
+      ],
+      sections: sections,
+    );
   }
 
-  String _rejects(ProductionTrackingSnapshot snapshot) {
+  InsightViewData _rejects(ProductionTrackingSnapshot snapshot) {
     if (snapshot.rejectUnits == 0) {
-      return 'Tidak ada reject unit. Pertahankan disiplin scan mutu dan '
-          'segel box reject hanya jika diperlukan.';
+      return const InsightViewData(
+        prompt: InsightPrompt.rejects,
+        title: 'Fokus Reject',
+        summary: 'Tidak ada unit reject tercatat pada periode ini.',
+        metrics: [
+          InsightMetric(
+            label: 'Total Reject',
+            value: '0',
+            caption: 'Terkendali',
+            tone: InsightTone.positive,
+            icon: Icons.verified_outlined,
+          ),
+        ],
+        sections: [
+          InsightSection(
+            title: 'Rekomendasi',
+            icon: Icons.lightbulb_outline,
+            tone: InsightTone.positive,
+            items: [
+              'Pertahankan disiplin scan mutu pada setiap box.',
+              'Segel box reject hanya jika diperlukan sesuai prosedur.',
+            ],
+          ),
+        ],
+      );
     }
+
     final produced = snapshot.dailyProducedQuantity;
-    final rate = produced <= 0
-        ? null
-        : (snapshot.rejectUnits / produced * 100);
-    final rateText = rate == null
-        ? 'belum bisa dihitung (produksi harian 0)'
-        : '${rate.toStringAsFixed(1)}% terhadap produksi harian';
-    return 'Reject: ${snapshot.rejectUnits} unit ($rateText). '
-        'Antrian repair — menunggu ${snapshot.repairWaiting}, '
-        'dikerjakan ${snapshot.repairing}, selesai ${snapshot.repairDone}. '
-        '${rate != null && rate >= 5 ? 'Rasio reject tinggi; tinjau barcode/QC pada produk dengan reject terbanyak.' : 'Rasio masih terkendali; pantau tren harian.'}';
+    final rate = produced <= 0 ? null : (snapshot.rejectUnits / produced * 100);
+    final rateText = rate == null ? '-' : '${rate.toStringAsFixed(1)}%';
+    final isHigh = rate != null && rate >= 5;
+
+    return InsightViewData(
+      prompt: InsightPrompt.rejects,
+      title: 'Fokus Reject',
+      summary: isHigh
+          ? 'Rasio reject tergolong tinggi dan perlu ditinjau segera.'
+          : 'Rasio reject masih terkendali, namun tetap perlu dipantau.',
+      metrics: [
+        InsightMetric(
+          label: 'Total Reject',
+          value: '${snapshot.rejectUnits}',
+          caption: 'unit',
+          tone: isHigh ? InsightTone.danger : InsightTone.warning,
+          icon: Icons.report_gmailerrorred_outlined,
+        ),
+        InsightMetric(
+          label: 'Rasio Reject',
+          value: rateText,
+          caption: rate == null ? 'Produksi harian 0' : 'dari produksi harian',
+          tone: isHigh ? InsightTone.danger : InsightTone.warning,
+          icon: Icons.percent_rounded,
+        ),
+        InsightMetric(
+          label: 'Dalam Repair',
+          value: '${snapshot.repairWaiting + snapshot.repairing}',
+          caption: '${snapshot.repairDone} selesai',
+          tone: InsightTone.neutral,
+          icon: Icons.build_outlined,
+        ),
+      ],
+      sections: [
+        InsightSection(
+          title: 'Antrian Repair',
+          icon: Icons.build_circle_outlined,
+          tone: isHigh ? InsightTone.warning : InsightTone.neutral,
+          items: [
+            '${snapshot.repairWaiting} unit menunggu repair.',
+            '${snapshot.repairing} unit sedang dikerjakan.',
+            '${snapshot.repairDone} unit selesai diperbaiki.',
+          ],
+        ),
+        InsightSection(
+          title: 'Rekomendasi',
+          icon: Icons.lightbulb_outline,
+          tone: isHigh ? InsightTone.danger : InsightTone.positive,
+          items: [
+            isHigh
+                ? 'Tinjau proses QC dan barcode pada produk dengan reject terbanyak.'
+                : 'Pantau tren reject harian dan catat pola berulang jika muncul.',
+          ],
+        ),
+      ],
+    );
   }
 
-  String _lagging(ProductionTrackingSnapshot snapshot) {
+  InsightViewData _lagging(ProductionTrackingSnapshot snapshot) {
     final lagging = _laggingOrders(snapshot);
     if (lagging.isEmpty) {
-      if (snapshot.activeWorkOrders == 0) {
-        return 'Tidak ada WO aktif. Buat atau buka kembali work order di lantai produksi.';
-      }
-      return 'Semua WO aktif sudah mendekati atau melampaui 70% target. '
-          'Fokus ke penyelesaian box in-transit dan penerimaan gudang.';
+      final noActive = snapshot.activeWorkOrders == 0;
+      return InsightViewData(
+        prompt: InsightPrompt.laggingOrders,
+        title: 'WO Tertinggal',
+        summary: noActive
+            ? 'Tidak ada work order aktif saat ini.'
+            : 'Semua WO aktif sudah mencapai atau mendekati target.',
+        metrics: [
+          InsightMetric(
+            label: 'WO Aktif',
+            value: '${snapshot.activeWorkOrders}',
+            caption: noActive ? 'Belum ada WO' : 'On track',
+            tone: noActive ? InsightTone.warning : InsightTone.positive,
+            icon: Icons.assignment_outlined,
+          ),
+        ],
+        sections: [
+          InsightSection(
+            title: noActive ? 'Langkah Selanjutnya' : 'Rekomendasi',
+            icon: noActive ? Icons.add_task_outlined : Icons.check_circle_outline,
+            tone: noActive ? InsightTone.warning : InsightTone.positive,
+            items: [
+              noActive
+                  ? 'Buat atau buka kembali work order di lantai produksi.'
+                  : 'Fokus pada penyelesaian box dalam perjalanan dan penerimaan gudang.',
+            ],
+          ),
+        ],
+      );
     }
-    final detail = lagging
-        .take(5)
-        .map(
-          (order) =>
-              '${order.woNumber} (${order.productName}): '
-              '${order.producedQuantity}/${order.targetQuantity} '
-              '(${(order.progress * 100).round()}%, sisa ${order.remaining})',
-        )
-        .join('; ');
-    return 'WO tertinggal (<70% target, belum closed): $detail. '
-        'Prioritaskan packing dan scan agar sisa unit turun.';
+
+    final lowest = lagging.first;
+    return InsightViewData(
+      prompt: InsightPrompt.laggingOrders,
+      title: 'WO Tertinggal',
+      summary:
+          '${lagging.length} WO aktif berada di bawah 70% target dan perlu prioritas tindak lanjut.',
+      metrics: [
+        InsightMetric(
+          label: 'WO Tertinggal',
+          value: '${lagging.length}',
+          caption: 'di bawah 70%',
+          tone: InsightTone.warning,
+          icon: Icons.warning_amber_rounded,
+        ),
+        InsightMetric(
+          label: 'Progres Terendah',
+          value: '${(lowest.progress * 100).round()}%',
+          caption: lowest.woNumber,
+          tone: InsightTone.danger,
+          icon: Icons.trending_down_rounded,
+        ),
+        InsightMetric(
+          label: 'WO Aktif',
+          value: '${snapshot.activeWorkOrders}',
+          caption: 'total aktif',
+          icon: Icons.assignment_outlined,
+        ),
+      ],
+      sections: [
+        InsightSection(
+          title: 'Prioritas Tindak Lanjut',
+          icon: Icons.fact_check_outlined,
+          tone: InsightTone.warning,
+          items: [
+            for (final order in lagging.take(5))
+              '${order.woNumber} — ${order.productName}: ${order.producedQuantity}/${order.targetQuantity} (${(order.progress * 100).round()}%, sisa ${order.remaining})',
+            if (lagging.length > 5) '…dan ${lagging.length - 5} WO lainnya.',
+          ],
+        ),
+        const InsightSection(
+          title: 'Rekomendasi',
+          icon: Icons.lightbulb_outline,
+          tone: InsightTone.neutral,
+          items: [
+            'Prioritaskan packing dan scan pada WO dengan progres terendah agar sisa unit cepat turun.',
+          ],
+        ),
+      ],
+    );
   }
 
   List<WorkOrderProgress> _laggingOrders(ProductionTrackingSnapshot snapshot) {

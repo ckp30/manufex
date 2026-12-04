@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
+import 'package:manufex/features/billing/domain/subscription_entitlement.dart';
 import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:manufex/subscription/data/subscription_api.dart';
@@ -322,6 +323,10 @@ class _Gateway implements SubscriptionGateway {
 
   @override
   Future<String?> activePlanId(String accountId) async => null;
+
+  @override
+  Future<SubscriptionEntitlement?> fetchEntitlement(String accountId) async =>
+      null;
 
   @override
   Future<List<EmployeeRecord>> employees(String accountId) async => const [];
