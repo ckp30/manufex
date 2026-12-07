@@ -17,7 +17,7 @@ class SecureTokenStore {
 
   Future<String?> read() async {
     try {
-      return _storage.read(key: AppConstants.tokenKey);
+      return await _storage.read(key: AppConstants.tokenKey);
     } on Exception catch (error) {
       throw CacheException('Unable to read session token: $error');
     }

@@ -163,8 +163,8 @@ class BluetoothLabelPrinter implements BoxLabelPrinter {
         list.add(printer);
       }
       if (open && active != null) {
-        final current = _asNearby(active, open: true, active: active);
-        if (current != null && seen.add(current.address)) {
+        final current = _asNearby(active, open: true, active: active)!;
+        if (seen.add(current.address)) {
           list.add(current);
         }
       }
@@ -276,6 +276,9 @@ class BluetoothLabelPrinter implements BoxLabelPrinter {
           cor: QRCorrection.M,
         ),
       );
+      if (layout.showPayload) {
+        bytes.addAll(generator.feed(2));
+      }
     }
     if (layout.showPayload) {
       bytes.addAll(generator.text(label.qrData, styles: center));

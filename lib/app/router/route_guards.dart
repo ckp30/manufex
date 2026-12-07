@@ -93,8 +93,11 @@ String? redirectForAuth({
     return AppRoutes.login;
   }
 
+  final onSessionLoading = location == AppRoutes.session;
+
   if (!isAuthSettled(authState)) {
-    return null;
+    // Keep a loading mask visible while restoring a persisted session.
+    return onSessionLoading ? null : AppRoutes.session;
   }
 
   final loggingIn = location == AppRoutes.login;
@@ -107,7 +110,7 @@ String? redirectForAuth({
     return AppRoutes.login;
   }
 
-  if (loggingIn) {
+  if (loggingIn || onSessionLoading) {
     return homePathFor(authState.user.role);
   }
 

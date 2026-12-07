@@ -8,7 +8,11 @@ abstract class RemoteTableApi {
     DateTime? updatedAfter,
   });
 
-  Future<void> upsert(String table, Map<String, dynamic> row);
+  /// Upserts [row] and returns the server row when available.
+  ///
+  /// Returning the server row lets callers reconcile server-owned fields such
+  /// as [updated_at] after a device-clock-skewed write.
+  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row);
 
   Future<void> deleteById(String table, String id);
 }
@@ -58,13 +62,20 @@ class SupabaseRemoteApi implements RemoteTableApi {
   }
 
   @override
-  Future<void> upsert(String table, Map<String, dynamic> row) {
+  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row) async {
     final conflict = switch (table) {
       SupabaseTables.unitsOfMeasure || SupabaseTables.labelTemplates =>
         'subscription_account_id,id',
       _ => 'id',
     };
-    return _gateway.client.from(table).upsert(row, onConflict: conflict);
+    final result = await _gateway.client
+        .from(table)
+        .upsert(row, onConflict: conflict)
+        .select()
+        .limit(1)
+        .maybeSingle();
+    if (result == null) return null;
+    return Map<String, dynamic>.from(result);
   }
 
   @override

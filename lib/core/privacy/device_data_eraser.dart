@@ -50,6 +50,5 @@ class DeviceDataEraser {
     for (final key in staleKeys) {
       await preferences.remove(key);
     }
-    await preferences.setBool(AppConstants.suppressDemoSeedKey, true);
   }
 }

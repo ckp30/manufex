@@ -5,7 +5,10 @@ import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/supabase/tenant_context.dart';
+import 'package:manufex/core/error/error_sanitizer.dart';
+import 'package:manufex/core/sync/sync_health.dart';
 import 'package:manufex/core/sync/sync_status.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/models/bill_of_materials_model.dart';
@@ -56,6 +59,7 @@ class SupabaseCrudSync {
     SharedPreferences? preferences,
     Stream<bool>? onOnline,
     SyncGate? gate,
+    SyncHealthStore? health,
   }) : _remote = remote,
        _workOrders = workOrders,
        _packagingTypes = packagingTypes,
@@ -76,7 +80,8 @@ class SupabaseCrudSync {
            ),
        _preferences = preferences,
        _onOnline = onOnline,
-       _gate = gate ?? SyncGate();
+       _gate = gate ?? SyncGate(),
+       _health = health;
 
   final RemoteTableApi _remote;
   final WorkOrderLocalService _workOrders;
@@ -94,21 +99,51 @@ class SupabaseCrudSync {
   final SharedPreferences? _preferences;
   final Stream<bool>? _onOnline;
   final SyncGate _gate;
+  final SyncHealthStore? _health;
 
   String? _accountId;
 
   static const _deleteKey = 'supabase_pending_deletes';
+  static const _scope = 'crud';
 
   Future<bool>? _inFlight;
   StreamSubscription<bool>? _subscription;
+  Timer? _retryTimer;
   final _pendingDeletes = <String>{};
+  final SyncBackoff _backoff = SyncBackoff();
+  var _hadRunError = false;
 
   Future<void> start() async {
     await sync();
     _subscription ??= _onOnline?.listen((online) {
-      if (online) unawaited(sync());
+      if (online) {
+        _backoff.reset();
+        unawaited(sync());
+      } else {
+        _retryTimer?.cancel();
+        _health?.markOffline(_scope, message: 'Perangkat offline');
+      }
     });
   }
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    if (!_isReady() || !_tenant.hasSession) return;
+    final delay = _backoff.nextDelay();
+    final at = DateTime.now().toUtc().add(delay);
+    final lastError = _health?.snapshot.lastError;
+    _health?.markFailure(
+      _scope,
+      message: lastError ?? 'Sinkronisasi perlu dicoba ulang',
+      nextRetryAt: at,
+      pendingDeleteCount: _pendingDeleteCount(),
+    );
+    _retryTimer = Timer(delay, () {
+      unawaited(sync());
+    });
+  }
+
+  int _pendingDeleteCount() => {..._pendingDeletes, ..._storedDeletes()}.length;
 
   /// Merges the current Supabase rows into Hive.
   ///
@@ -165,10 +200,34 @@ class SupabaseCrudSync {
 
   Future<bool> _run() {
     return _gate.run(() async {
-      if (!_isReady()) return false;
+      _hadRunError = false;
+      _health?.markSyncing(_scope);
+      if (!_isReady()) {
+        _health?.markOffline(_scope, message: 'Supabase belum siap');
+        return false;
+      }
       try {
-        if (!await _isOnline()) return false;
-        if (!await _prepareTenant()) return false;
+        if (!await _isOnline()) {
+          _health?.markOffline(_scope, message: 'Perangkat offline');
+          return false;
+        }
+        if (!_tenant.hasSession) {
+          _health?.markOffline(
+            _scope,
+            message: 'Sinkronisasi cloud tidak aktif (sesi lokal)',
+          );
+          _backoff.reset();
+          return false;
+        }
+        if (!await _prepareTenant()) {
+          _health?.markFailure(
+            _scope,
+            message: 'Tenant tidak dapat disiapkan untuk sinkronisasi',
+            pendingDeleteCount: _pendingDeleteCount(),
+          );
+          return false;
+        }
+        _health?.clearScopeIssues(_scope);
         await _step('deletes', _flushDeletes);
         await _step('packaging push', () async {
           await _pushPackaging();
@@ -183,13 +242,11 @@ class SupabaseCrudSync {
         });
         await _step('catalog pull', _pullProducts);
         await _step('box push', () async {
-          await _pushSealedBoxes();
+          await _pushBoxes();
         });
         await _step('box pull', _pullBoxes);
         await _step('receipt pull', _pullReceipts);
-        await _step('reject push', () async {
-          await _pushRejectScans();
-        });
+        await _step('reject push', _pushRejectScans);
         await _step('reject pull', _pullRejectScans);
         await _step('units seed', _seedTenantUnitsIfNeeded);
         await _step('units push', () async {
@@ -205,9 +262,18 @@ class SupabaseCrudSync {
         });
         await _step('bom pull', _pullBillsOfMaterials);
         await _step('label template', _syncLabelTemplate);
+        if (_hadRunError) {
+          _scheduleRetry();
+          return false;
+        }
+        _backoff.reset();
+        _health?.markSuccess(_scope, pendingDeleteCount: _pendingDeleteCount());
         return true;
       } catch (error, stackTrace) {
-        debugPrint('Supabase CRUD sync failed: $error\n$stackTrace');
+        final message = summarizeSyncError(error, entity: _scope);
+        debugPrint('Supabase CRUD sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+        _health?.reportIssue(SyncIssue(scope: _scope, message: message));
+        _scheduleRetry();
         return false;
       }
     });
@@ -231,6 +297,25 @@ class SupabaseCrudSync {
     return _tenant.stamp(row, accountId);
   }
 
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _isUuid(String? value) {
+    if (value == null || value.isEmpty) return false;
+    return _uuidPattern.hasMatch(value);
+  }
+
+  bool _isImmutableSystemUnitError(Object error) {
+    final text = '$error'.toLowerCase();
+    if (error is PostgrestException) {
+      final body =
+          '${error.code} ${error.message} ${error.details}'.toLowerCase();
+      return body.contains('unit_system') || body.contains('p0001');
+    }
+    return text.contains('unit_system') || text.contains('p0001');
+  }
+
   /// When the tenant has no remote units and Hive is empty, load standard
   /// units so the following push creates account-owned copies under RLS.
   Future<void> _seedTenantUnitsIfNeeded() async {
@@ -242,11 +327,7 @@ class SupabaseCrudSync {
     final now = DateTime.now().toUtc();
     await units.putAll([
       for (final standard in StandardUnits.all)
-        UnitOfMeasureModel.fromEntity(
-          standard,
-          createdAt: now,
-          updatedAt: now,
-        ),
+        UnitOfMeasureModel.fromEntity(standard, createdAt: now, updatedAt: now),
     ]);
   }
 
@@ -254,7 +335,10 @@ class SupabaseCrudSync {
     try {
       await action();
     } catch (error, stackTrace) {
-      debugPrint('Supabase $label failed: $error\n$stackTrace');
+      _hadRunError = true;
+      final message = 'Supabase $label gagal. ${summarizeSyncError(error, entity: label)}';
+      debugPrint('$message\n$stackTrace');
+      _health?.reportIssue(SyncIssue(scope: _scope, message: message));
     }
   }
 
@@ -293,11 +377,23 @@ class SupabaseCrudSync {
     for (final token in tokens) {
       final split = token.split('|');
       if (split.length != 2) continue;
+      final table = split[0];
+      final id = split[1];
       try {
-        await _remote.deleteById(split[0], split[1]);
+        await _remote.deleteById(table, id);
       } catch (error, stackTrace) {
         remaining.add(token);
-        debugPrint('Supabase delete retry failed: $error\n$stackTrace');
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: table,
+            recordId: id,
+            message:
+                'Penghapusan tertunda gagal dikirim ($table/$id). ${summarizeSyncError(error, entity: table)}',
+          ),
+        );
+        debugPrint('Supabase delete retry failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
       }
     }
     _pendingDeletes
@@ -309,8 +405,21 @@ class SupabaseCrudSync {
   Future<bool> _pushPackaging() async {
     var ok = true;
     for (final type in _packagingTypes.getAll()) {
+      if (!_isUuid(type.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.packagingTypes,
+            recordId: type.id,
+            message:
+                'Kemasan ${type.name} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
+        );
+        continue;
+      }
       try {
-        await _remote.upsert(
+        final remoteRow = await _remote.upsert(
           SupabaseTables.packagingTypes,
           _stamp({
             'id': type.id,
@@ -321,8 +430,24 @@ class SupabaseCrudSync {
             'updated_at': type.updatedAt.toUtc().toIso8601String(),
           }),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
+        if (serverUpdatedAt != null && serverUpdatedAt != type.updatedAt) {
+          await _packagingTypes.put(
+            type.copyWith(updatedAt: serverUpdatedAt),
+          );
+        }
       } catch (error, stackTrace) {
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.packagingTypes,
+            recordId: type.id,
+            message:
+                'Gagal mengirim kemasan ${type.name}. ${summarizeSyncError(error, entity: 'packaging')}',
+          ),
+        );
         debugPrint('Supabase packaging push failed: $error\n$stackTrace');
       }
     }
@@ -332,41 +457,134 @@ class SupabaseCrudSync {
   Future<bool> _pushWorkOrders() async {
     var ok = true;
     for (final order in _workOrders.getAll()) {
-      try {
-        await _remote.upsert(
-          SupabaseTables.workOrders,
-          _stamp({
-            'id': order.id,
-            'wo_code': order.woNumber,
-            'product_name': order.productName,
-            'barcode': order.barcode,
-            'target_quantity': order.targetQuantity,
-            'status': order.status.storageValue,
-            'is_active': order.status != WorkOrderStatus.closed,
-            'packaging_type_id': order.packagingTypeId,
-            'created_at': order.createdAt.toUtc().toIso8601String(),
-            'updated_at': order.updatedAt.toUtc().toIso8601String(),
-          }),
+      if (!_isUuid(order.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.workOrders,
+            recordId: order.id,
+            message:
+                'Work order ${order.woNumber} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
         );
+        continue;
+      }
+      final packagingTypeId =
+          order.packagingTypeId != null && _isUuid(order.packagingTypeId)
+          ? order.packagingTypeId
+          : null;
+      Map<String, dynamic> payloadFor(String status) => _stamp({
+        'id': order.id,
+        'wo_code': order.woNumber,
+        'product_name': order.productName,
+        'barcode': order.barcode,
+        'target_quantity': order.targetQuantity,
+        'status': status,
+        'is_active': status != WorkOrderStatus.closed.storageValue,
+        'packaging_type_id': packagingTypeId,
+        'created_at': order.createdAt.toUtc().toIso8601String(),
+        'updated_at': order.updatedAt.toUtc().toIso8601String(),
+      });
+      try {
+        await _workOrders.put(order.copyWith(syncStatus: SyncStatus.syncing));
+        Map<String, dynamic>? remoteRow;
+        try {
+          remoteRow = await _remote.upsert(
+            SupabaseTables.workOrders,
+            payloadFor(order.status.storageValue),
+          );
+        } on PostgrestException catch (error) {
+          final fallback = _legacyWorkOrderStatus(order.status);
+          if (error.code == '23514' &&
+              '$error'.contains('work_orders_status_check') &&
+              fallback != null) {
+            remoteRow = await _remote.upsert(
+              SupabaseTables.workOrders,
+              payloadFor(fallback),
+            );
+            _health?.reportIssue(
+              SyncIssue(
+                scope: _scope,
+                table: SupabaseTables.workOrders,
+                recordId: order.id,
+                message:
+                    'Work order ${order.woNumber} dikirim dengan status kompatibel "$fallback" karena server menolak status "${order.status.storageValue}"',
+              ),
+            );
+          } else if (error.code == '23514' &&
+              '$error'.contains('work_orders_status_check')) {
+            await _workOrders.put(order.copyWith(syncStatus: SyncStatus.failed));
+            _health?.reportIssue(
+              SyncIssue(
+                scope: _scope,
+                table: SupabaseTables.workOrders,
+                recordId: order.id,
+                message:
+                    'Work order ${order.woNumber} dilewati: server menolak status "${order.status.storageValue}"',
+                retryable: false,
+              ),
+            );
+            debugPrint(
+              'Supabase work order push skipped (status rejected): $error',
+            );
+            continue;
+          } else {
+            rethrow;
+          }
+        }
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
         await _workOrders.put(
           order.copyWith(
             syncStatus: SyncStatus.synced,
             lastSyncedAt: DateTime.now().toUtc(),
+            updatedAt: serverUpdatedAt ?? order.updatedAt,
           ),
         );
       } catch (error, stackTrace) {
         ok = false;
+        _hadRunError = true;
+        await _workOrders.put(order.copyWith(syncStatus: SyncStatus.failed));
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.workOrders,
+            recordId: order.id,
+            message:
+                'Gagal mengirim work order ${order.woNumber}. ${summarizeSyncError(error, entity: 'work_orders')}',
+          ),
+        );
         debugPrint('Supabase work order push failed: $error\n$stackTrace');
       }
     }
     return ok;
   }
 
+  String? _legacyWorkOrderStatus(WorkOrderStatus status) {
+    return switch (status) {
+      WorkOrderStatus.pendingPlanning || WorkOrderStatus.released => 'open',
+      _ => null,
+    };
+  }
+
   Future<bool> _pushProducts() async {
     var ok = true;
     for (final product in _products.getAll()) {
+      if (!_isUuid(product.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.catalogProducts,
+            recordId: product.id,
+            message:
+                'Produk ${product.name} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
+        );
+        continue;
+      }
       try {
-        await _remote.upsert(
+        final remoteRow = await _remote.upsert(
           SupabaseTables.catalogProducts,
           _stamp({
             'id': product.id,
@@ -377,27 +595,65 @@ class SupabaseCrudSync {
             'updated_at': product.updatedAt.toUtc().toIso8601String(),
           }),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
+        if (serverUpdatedAt != null && serverUpdatedAt != product.updatedAt) {
+          await _products.put(product.copyWith(updatedAt: serverUpdatedAt));
+        }
       } catch (error, stackTrace) {
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.catalogProducts,
+            recordId: product.id,
+            message:
+                'Gagal mengirim produk ${product.name}. ${summarizeSyncError(error, entity: 'products')}',
+          ),
+        );
         debugPrint('Supabase catalog push failed: $error\n$stackTrace');
       }
     }
     return ok;
   }
 
-  Future<bool> _pushSealedBoxes() async {
+  Future<bool> _pushBoxes() async {
     var ok = true;
     for (final box in _boxes.getAll()) {
-      if (!_isSealed(box)) continue;
+      if (!_isUuid(box.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.productionBoxes,
+            recordId: box.id,
+            message:
+                'Box ${box.boxNumber} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
+        );
+        continue;
+      }
       final order = _workOrders.getById(box.workOrderId);
       final packaging = _packagingTypes.getById(box.packagingTypeId);
       final sequence = ProductionCodes.sequenceOf(box.boxNumber);
       if (order == null || packaging == null || sequence == null) {
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.productionBoxes,
+            recordId: box.id,
+            message:
+                'Box ${box.boxNumber} tidak dapat dikirim: referensi work order/kemasan tidak lengkap',
+            retryable: false,
+          ),
+        );
         continue;
       }
       try {
-        await _remote.upsert(
+        await _boxes.put(box.copyWith(syncStatus: SyncStatus.syncing));
+        final remoteRow = await _remote.upsert(
           SupabaseTables.productionBoxes,
           _stamp({
             'id': box.id,
@@ -418,10 +674,22 @@ class SupabaseCrudSync {
           box.copyWith(
             syncStatus: SyncStatus.synced,
             lastSyncedAt: DateTime.now().toUtc(),
+            updatedAt: _serverUpdatedAt(remoteRow) ?? box.updatedAt,
           ),
         );
       } catch (error, stackTrace) {
         ok = false;
+        _hadRunError = true;
+        await _boxes.put(box.copyWith(syncStatus: SyncStatus.failed));
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.productionBoxes,
+            recordId: box.id,
+            message:
+                'Gagal mengirim box ${box.boxNumber}. ${summarizeSyncError(error, entity: 'production_boxes')}',
+          ),
+        );
         debugPrint('Supabase box push failed: $error\n$stackTrace');
       }
     }
@@ -505,11 +773,31 @@ class SupabaseCrudSync {
     final scans = _scans;
     if (scans == null) return;
     for (final scan in scans.pendingSync()) {
-      await _remote.upsert(
-        SupabaseTables.rejectScans,
-        _stamp(scan.toSyncJson()),
-      );
-      await scans.markSynced(scan.id, syncedAt: DateTime.now().toUtc());
+      try {
+        await scans.put(scan.copyWith(syncStatus: SyncStatus.syncing));
+        final remoteRow = await _remote.upsert(
+          SupabaseTables.rejectScans,
+          _stamp(scan.toSyncJson()),
+        );
+        await scans.markSynced(
+          scan.id,
+          syncedAt: DateTime.now().toUtc(),
+          serverUpdatedAt: _serverUpdatedAt(remoteRow),
+        );
+      } catch (error, stackTrace) {
+        _hadRunError = true;
+        await scans.put(scan.copyWith(syncStatus: SyncStatus.failed));
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.rejectScans,
+            recordId: scan.id,
+            message:
+                'Gagal mengirim data reject ${scan.barcode}. ${summarizeSyncError(error, entity: 'reject_scans')}',
+          ),
+        );
+        debugPrint('Supabase reject scan push failed: $error\n$stackTrace');
+      }
     }
   }
 
@@ -532,12 +820,30 @@ class SupabaseCrudSync {
     var ok = true;
     for (final unit in units.getAll()) {
       try {
-        await _remote.upsert(
+        final remoteRow = await _remote.upsert(
           SupabaseTables.unitsOfMeasure,
           _stamp(unit.toSyncJson()),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
+        if (serverUpdatedAt != null && serverUpdatedAt != unit.updatedAt) {
+          await units.put(unit.copyWith(updatedAt: serverUpdatedAt));
+        }
       } catch (error, stackTrace) {
+        if (unit.systemDefined && _isImmutableSystemUnitError(error)) {
+          // Server rejects updates to seeded system units; they are immutable.
+          continue;
+        }
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.unitsOfMeasure,
+            recordId: unit.id,
+            message:
+                'Gagal mengirim satuan ${unit.code}. ${summarizeSyncError(error, entity: 'units_of_measure')}',
+          ),
+        );
         debugPrint('Supabase units push failed: $error\n$stackTrace');
       }
     }
@@ -568,17 +874,163 @@ class SupabaseCrudSync {
     if (items == null) return true;
     var ok = true;
     for (final item in items.getAll()) {
+      if (!_isUuid(item.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.inventoryItems,
+            recordId: item.id,
+            message:
+                'Item inventori ${item.code} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
+        );
+        continue;
+      }
       try {
-        await _remote.upsert(
+        final remoteRow = await _remote.upsert(
           SupabaseTables.inventoryItems,
           _stamp(item.toSyncJson()),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
+        if (serverUpdatedAt != null && serverUpdatedAt != item.updatedAt) {
+          await items.put(item.copyWith(updatedAt: serverUpdatedAt));
+        }
       } catch (error, stackTrace) {
+        final isCodeConflict = error is PostgrestException &&
+            error.code == '23505' &&
+            '${error.message} ${error.details}'
+                .contains('inventory_items_account_code_upper_idx');
+        if (isCodeConflict &&
+            await _reconcileInventoryItemCodeConflict(item)) {
+          _health?.reportIssue(
+            SyncIssue(
+              scope: _scope,
+              table: SupabaseTables.inventoryItems,
+              recordId: item.id,
+              message:
+                  'Item inventori ${item.code} diselaraskan dengan data server (kode sama, id berbeda)',
+            ),
+          );
+          continue;
+        }
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.inventoryItems,
+            recordId: item.id,
+            message:
+                'Gagal mengirim item inventori ${item.code}. ${summarizeSyncError(error, entity: 'inventory_items')}',
+          ),
+        );
         debugPrint('Supabase inventory push failed: $error\n$stackTrace');
       }
     }
     return ok;
+  }
+
+  Future<bool> _reconcileInventoryItemCodeConflict(
+    InventoryItemModel local,
+  ) async {
+    final items = _items;
+    if (items == null) return false;
+    try {
+      final rows = await _remote.fetchAll(SupabaseTables.inventoryItems);
+      final localCode = local.code.trim().toUpperCase();
+      Map<String, dynamic>? match;
+      for (final row in rows) {
+        final code = row['code'];
+        if (code is String && code.trim().toUpperCase() == localCode) {
+          match = row;
+          break;
+        }
+      }
+      if (match == null) return false;
+      final remote = _inventoryItem(match);
+      if (remote == null || remote.id == local.id) return false;
+
+      final boms = _boms;
+      if (boms != null) {
+        for (final bom in boms.getAll()) {
+          var changed = false;
+          final newParentId = bom.parentItemId == local.id
+              ? remote.id
+              : bom.parentItemId;
+          if (newParentId != bom.parentItemId) changed = true;
+          final newLines = <BomLineModel>[];
+          for (final line in bom.lines) {
+            if (line.itemId == local.id) {
+              changed = true;
+              newLines.add(
+                BomLineModel(
+                  id: line.id,
+                  itemId: remote.id,
+                  quantityUnits: line.quantityUnits,
+                  uomId: line.uomId,
+                  level: line.level,
+                  scrapUnits: line.scrapUnits,
+                  phase: line.phase,
+                  position: line.position,
+                ),
+              );
+            } else {
+              newLines.add(line);
+            }
+          }
+          if (changed) {
+            await boms.put(
+              BillOfMaterialsModel(
+                id: bom.id,
+                code: bom.code,
+                parentItemId: newParentId,
+                version: bom.version,
+                baseQuantityUnits: bom.baseQuantityUnits,
+                baseUomId: bom.baseUomId,
+                statusIndex: bom.statusIndex,
+                notes: bom.notes,
+                lines: newLines,
+                createdAt: bom.createdAt,
+                updatedAt: DateTime.now().toUtc(),
+                parentCatalogId: bom.parentCatalogId,
+                orderQuantityUnits: bom.orderQuantityUnits,
+                orderUomId: bom.orderUomId,
+              ),
+            );
+          }
+        }
+      }
+
+      if (items.getById(local.id) != null) {
+        await items.deleteById(local.id);
+      }
+      final merged = InventoryItemModel(
+        id: remote.id,
+        code: remote.code,
+        name: remote.name,
+        kindIndex: remote.kindIndex,
+        categoryIndex: remote.categoryIndex,
+        sectorIndex: remote.sectorIndex,
+        baseUomId: remote.baseUomId,
+        description: remote.description,
+        active: remote.active,
+        stockUnits: local.updatedAt.isAfter(remote.updatedAt)
+            ? local.stockUnits
+            : remote.stockUnits,
+        createdAt: remote.createdAt,
+        updatedAt: local.updatedAt.isAfter(remote.updatedAt)
+            ? local.updatedAt
+            : remote.updatedAt,
+      );
+      await items.put(merged);
+      return true;
+    } catch (e, st) {
+      debugPrint(
+        'Supabase inventory code-conflict reconcile failed: $e\n$st',
+      );
+      return false;
+    }
   }
 
   Future<void> _pullInventoryItems() async {
@@ -602,13 +1054,75 @@ class SupabaseCrudSync {
     if (boms == null) return true;
     var ok = true;
     for (final bom in boms.getAll()) {
+      if (!_isUuid(bom.id)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.billsOfMaterials,
+            recordId: bom.id,
+            message:
+                'BOM ${bom.code} dilewati: id lokal bukan UUID dan tidak dapat disinkronkan ke server',
+            retryable: false,
+          ),
+        );
+        continue;
+      }
+      final parentItemId = bom.parentItemId;
+      final items = _items;
+      if (!_isUuid(parentItemId) ||
+          (items != null && items.getById(parentItemId) == null)) {
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.billsOfMaterials,
+            recordId: bom.id,
+            message:
+                'BOM ${bom.code} dilewati: item induk inventori belum valid/tersedia lokal untuk sinkronisasi',
+          ),
+        );
+        continue;
+      }
       try {
-        await _remote.upsert(
+        final remoteRow = await _remote.upsert(
           SupabaseTables.billsOfMaterials,
           _stamp(bom.toSyncJson()),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
+        if (serverUpdatedAt != null && serverUpdatedAt != bom.updatedAt) {
+          await boms.put(bom.copyWith(updatedAt: serverUpdatedAt));
+        }
       } catch (error, stackTrace) {
+        final isMissingParentFk = error is PostgrestException &&
+            error.code == '23503' &&
+            '${error.message} ${error.details}'.contains(
+              'bills_of_materials_parent_item_tenant_fkey',
+            );
+        if (isMissingParentFk) {
+          _health?.reportIssue(
+            SyncIssue(
+              scope: _scope,
+              table: SupabaseTables.billsOfMaterials,
+              recordId: bom.id,
+              message:
+                  'BOM ${bom.code} dilewati: item induk belum ada di server. ${summarizeSyncError(error, entity: 'bills_of_materials')}',
+            ),
+          );
+          debugPrint(
+            'Supabase bom push skipped (missing parent item): $error',
+          );
+          continue;
+        }
         ok = false;
+        _hadRunError = true;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.billsOfMaterials,
+            recordId: bom.id,
+            message:
+                'Gagal mengirim BOM ${bom.code}. ${summarizeSyncError(error, entity: 'bills_of_materials')}',
+          ),
+        );
         debugPrint('Supabase bom push failed: $error\n$stackTrace');
       }
     }
@@ -1010,11 +1524,6 @@ class SupabaseCrudSync {
     return null;
   }
 
-  bool _isSealed(ProductionBoxModel box) {
-    return box.currentStatus == ProductionBoxStatus.inTransit ||
-        box.currentStatus == ProductionBoxStatus.completed;
-  }
-
   bool _isPendingDelete(String table, String id) {
     final token = '$table|$id';
     return _pendingDeletes.contains(token) || _storedDeletes().contains(token);
@@ -1068,5 +1577,11 @@ class SupabaseCrudSync {
     if (value is DateTime) return value.toUtc();
     if (value is String) return DateTime.parse(value).toUtc();
     throw const FormatException('Expected a timestamp');
+  }
+
+  DateTime? _serverUpdatedAt(Map<String, dynamic>? row) {
+    final raw = row?['updated_at'];
+    if (raw == null) return null;
+    return _time(raw);
   }
 }

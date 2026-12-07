@@ -15,7 +15,6 @@ import 'package:manufex/core/storage/secure_token_store.dart';
 import 'package:manufex/core/storage/session_cache.dart';
 import 'package:manufex/core/supabase/database_bloat_maintenance.dart';
 import 'package:manufex/core/supabase/floor_sync_coordinator.dart';
-import 'package:manufex/core/supabase/local_first_sync.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/core/supabase/remote_table_api.dart';
 import 'package:manufex/core/supabase/supabase_gateway.dart';
@@ -23,14 +22,18 @@ import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/core/supabase/tenant_local_guard.dart';
+import 'package:manufex/core/sync/sync_health.dart';
+import 'package:manufex/features/billing/data/subscription_entitlement_cache.dart';
+import 'package:manufex/features/billing/data/subscription_entitlement_remote.dart';
+import 'package:manufex/features/billing/data/subscription_entitlement_service.dart';
 import 'package:manufex/core/sop/audit_log_service.dart';
 import 'package:manufex/core/sop/sop_json_store.dart';
+import 'package:manufex/features/dashboard/data/production_tracking_realtime.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_remote.dart';
 import 'package:manufex/features/bom/data/datasources/bom_local_services.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/data/services/company_field_store.dart';
 import 'package:manufex/features/catalog/data/datasources/catalog_product_local_service.dart';
-import 'package:manufex/features/catalog/data/services/catalog_seed.dart';
 import 'package:manufex/features/catalog/data/services/catalog_service.dart';
 import 'package:manufex/features/catalog/data/services/product_report_service.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
@@ -40,7 +43,6 @@ import 'package:manufex/features/catalog/data/services/reject_scan_service.dart'
 import 'package:manufex/features/ppic/data/ppic_service.dart';
 import 'package:manufex/features/production/data/services/floor_events_service.dart';
 import 'package:manufex/features/sales/data/sales_order_service.dart';
-import 'package:manufex/features/sop/data/sop_trial_seed.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_logistics_service.dart';
 import 'package:manufex/features/auth/data/datasources/auth_local_ds.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_service.dart';
@@ -48,7 +50,6 @@ import 'package:manufex/features/production/data/datasources/packaging_type_loca
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/data/services/label_template_store.dart';
-import 'package:manufex/features/production/data/services/production_floor_seed.dart';
 import 'package:manufex/features/production/data/services/work_order_admin_service.dart';
 import 'package:manufex/features/production/data/services/production_floor_service.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
@@ -115,7 +116,6 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(ItemLocalService.new);
   sl.registerLazySingleton(BomLocalService.new);
   sl.registerLazySingleton(() => CatalogService(sl(), sync: sl()));
-  sl.registerLazySingleton(() => CatalogSeed(sl()));
   sl.registerLazySingleton(ConnectivityService.new);
   sl.registerLazySingleton(SupabaseGateway.new);
   sl.registerLazySingleton(
@@ -141,6 +141,7 @@ Future<void> configureDependencies() async {
   );
   sl.registerLazySingleton<RemoteTableApi>(() => SupabaseRemoteApi(sl()));
   sl.registerLazySingleton(SyncGate.new);
+  sl.registerLazySingleton(SyncHealthStore.new);
   sl.registerLazySingleton(
     () => SupabaseCrudSync(
       remote: sl(),
@@ -159,6 +160,7 @@ Future<void> configureDependencies() async {
       tenant: sl(),
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
+      health: sl(),
     ),
   );
   sl.registerLazySingleton(
@@ -171,8 +173,7 @@ Future<void> configureDependencies() async {
       // RPC is granted to authenticated only; mock/local sessions skip it.
       isReady: () {
         final gateway = sl<SupabaseGateway>();
-        return gateway.isReady &&
-            gateway.client.auth.currentSession != null;
+        return gateway.isReady && gateway.client.auth.currentSession != null;
       },
       isOnline: () => sl<ConnectivityService>().isOnline,
       onOnline: sl<ConnectivityService>().onStatusChanged,
@@ -189,18 +190,6 @@ Future<void> configureDependencies() async {
           checkedAt.toUtc().toIso8601String(),
         );
       },
-    ),
-  );
-  sl.registerLazySingleton(
-    () => LocalFirstSync(
-      remote: sl(),
-      local: sl(),
-      cursors: sl(),
-      isReady: () => sl<SupabaseGateway>().isReady,
-      isOnline: () => sl<ConnectivityService>().isOnline,
-      tenant: sl(),
-      onOnline: sl<ConnectivityService>().onStatusChanged,
-      gate: sl(),
     ),
   );
   sl.registerLazySingleton<WarehouseReceiptApi>(HttpWarehouseReceiptApi.new);
@@ -253,6 +242,7 @@ Future<void> configureDependencies() async {
       tenant: sl(),
       onOnline: sl<ConnectivityService>().onStatusChanged,
       gate: sl(),
+      health: sl(),
     ),
   );
   sl.registerLazySingleton(PrinterService.new);
@@ -266,6 +256,10 @@ Future<void> configureDependencies() async {
   );
   sl.registerLazySingleton(
     () => ProductionTrackingRemote(() => sl<SupabaseGateway>().client),
+  );
+  sl.registerLazySingleton(
+    () => ProductionTrackingRealtime(() => sl<SupabaseGateway>().client),
+    dispose: (service) => service.dispose(),
   );
   sl.registerLazySingleton(
     () => ProductionTrackingService(
@@ -301,26 +295,6 @@ Future<void> configureDependencies() async {
     () => RejectClaimService(
       inbounds: sl(),
       onChanged: () => sl<WarehouseReceiptSync>().sync(),
-    ),
-  );
-  sl.registerLazySingleton(
-    () => ProductionFloorSeed(
-      workOrders: sl(),
-      packagingTypes: sl(),
-      boxes: sl(),
-      remote: sl(),
-      isReady: () => sl<SupabaseGateway>().isReady,
-    ),
-  );
-  sl.registerLazySingleton(
-    () => SopTrialSeed(
-      preferences: sl(),
-      store: sl(),
-      workOrders: sl(),
-      packagingTypes: sl(),
-      boxes: sl(),
-      products: sl(),
-      bomDirectory: sl(),
     ),
   );
   sl.registerLazySingleton(() => LabelTemplateStore(sl()));
@@ -360,14 +334,21 @@ Future<void> configureDependencies() async {
     () => AuthBloc(login: sl(), logout: sl(), restoreSession: sl()),
   );
   sl.registerLazySingleton(
+    () => SubscriptionEntitlementService(
+      remote: SubscriptionEntitlementRemote(() => sl<SupabaseGateway>().client),
+      cache: SubscriptionEntitlementCache(sl()),
+    ),
+  );
+  sl.registerLazySingleton(
     () => FloorSyncCoordinator(
       auth: sl(),
       crud: sl(),
-      localFirst: sl(),
       receipts: sl(),
       bloat: sl(),
       tenant: sl(),
       localGuard: sl(),
+      health: sl(),
+      entitlement: sl(),
     ),
   );
   sl.registerLazySingleton<GoRouter>(

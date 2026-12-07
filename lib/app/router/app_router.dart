@@ -8,6 +8,7 @@ import 'package:manufex/features/admin/presentation/pages/admin_page.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/auth/presentation/pages/login_page.dart';
 import 'package:manufex/features/auth/presentation/pages/mobile_only_page.dart';
+import 'package:manufex/features/auth/presentation/pages/session_loading_page.dart';
 import 'package:manufex/features/auth/presentation/pages/unauthorized_page.dart';
 import 'package:manufex/features/settings/presentation/pages/settings_detail_pages.dart';
 import 'package:manufex/features/settings/presentation/pages/settings_page.dart';
@@ -35,7 +36,7 @@ GoRouter createAppRouter({
   required BoxLabelPrinter labelPrinter,
 }) {
   return GoRouter(
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.session,
     refreshListenable: GoRouterRefreshStream(authBloc.stream),
     redirect: (context, state) {
       return redirectForAuth(
@@ -44,6 +45,10 @@ GoRouter createAppRouter({
       );
     },
     routes: [
+      GoRoute(
+        path: AppRoutes.session,
+        builder: (context, state) => const SessionLoadingPage(),
+      ),
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginPage(),

@@ -11,12 +11,16 @@ import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/supabase/sync_cursor_store.dart';
 import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/supabase/tenant_context.dart';
+import 'package:manufex/core/sync/sync_health.dart';
 
-/// Pushes sealed boxes, then refreshes the Hive cache from Supabase.
+/// Legacy/disabled: duplicate of SupabaseCrudSync on the same Supabase tables.
 ///
-/// Work orders and packaging types are replaced from the server when that
-/// read actually returns rows. An empty read keeps the cache. A local box
-/// that is still unsynced and newer than the server row is kept.
+/// Kept for rollback/reference. Runtime wiring was removed from
+/// FloorSyncCoordinator; do not re-enable without consolidating conflict rules.
+@Deprecated(
+  'Legacy duplicate of SupabaseCrudSync; disabled in FloorSyncCoordinator. '
+  'Keep for rollback/reference only.',
+)
 class LocalFirstSync {
   LocalFirstSync({
     required this.remote,
@@ -27,13 +31,15 @@ class LocalFirstSync {
     TenantContext? tenant,
     this.onOnline,
     SyncGate? gate,
+    SyncHealthStore? health,
   }) : tenant =
            tenant ??
            TenantContext(
              hasSession: () => false,
              resolveAccountId: () async => null,
            ),
-       _gate = gate ?? SyncGate();
+       _gate = gate ?? SyncGate(),
+       _health = health;
 
   final RemoteTableApi remote;
   final LocalHiveService local;
@@ -43,18 +49,42 @@ class LocalFirstSync {
   final TenantContext tenant;
   final Stream<bool>? onOnline;
   final SyncGate _gate;
+  final SyncHealthStore? _health;
 
   /// Re-reads rows slightly behind the cursor so a write that landed during
   /// the previous fetch is not skipped forever.
   static const _cursorOverlap = Duration(minutes: 2);
+  static const _scope = 'local_cache';
 
   Future<void>? _inFlight;
   StreamSubscription<bool>? _subscription;
+  Timer? _retryTimer;
+  final SyncBackoff _backoff = SyncBackoff();
 
   Future<void> start() async {
     await sync();
     _subscription ??= onOnline?.listen((online) {
-      if (online) unawaited(sync());
+      if (online) {
+        _backoff.reset();
+        unawaited(sync());
+      } else {
+        _retryTimer?.cancel();
+        _health?.markOffline(_scope, message: 'Perangkat offline');
+      }
+    });
+  }
+
+  void _scheduleRetry(String message) {
+    _retryTimer?.cancel();
+    if (!isReady() || !tenant.hasSession) return;
+    final delay = _backoff.nextDelay();
+    _health?.markFailure(
+      _scope,
+      message: message,
+      nextRetryAt: DateTime.now().toUtc().add(delay),
+    );
+    _retryTimer = Timer(delay, () {
+      unawaited(sync());
     });
   }
 
@@ -71,38 +101,82 @@ class LocalFirstSync {
 
   Future<void> _run() {
     return _gate.run(() async {
-      if (!isReady()) return;
+      _health?.markSyncing(_scope);
+      if (!isReady()) {
+        _health?.markOffline(_scope, message: 'Supabase belum siap');
+        return;
+      }
       try {
-        if (!await isOnline()) return;
-        if (!tenant.hasSession) return;
+        if (!await isOnline()) {
+          _health?.markOffline(_scope, message: 'Perangkat offline');
+          return;
+        }
+        if (!tenant.hasSession) {
+          _health?.markOffline(
+            _scope,
+            message: 'Sinkronisasi cloud tidak aktif (sesi lokal)',
+          );
+          _backoff.reset();
+          return;
+        }
         final accountId = await tenant.accountId();
-        if (accountId == null || accountId.isEmpty) return;
-        await _pushBoxes(accountId);
+        if (accountId == null || accountId.isEmpty) {
+          _health?.markFailure(_scope, message: 'Tenant tidak tersedia');
+          return;
+        }
+        _health?.clearScopeIssues(_scope);
+        final pushFailures = await _pushBoxes(accountId);
         await _replaceWorkOrders();
         await _replacePackagingTypes();
         await _pullBoxes();
         await local.flush();
+        if (pushFailures > 0) {
+          _scheduleRetry('$pushFailures box lokal belum berhasil disinkronkan');
+          return;
+        }
+        _backoff.reset();
+        _health?.markSuccess(_scope);
       } catch (error, stackTrace) {
+        final message =
+            'Sinkronisasi cache lokal gagal: ${summarizeSyncError(error)}';
         debugPrint('Supabase sync failed: $error\n$stackTrace');
+        _health?.reportIssue(SyncIssue(scope: _scope, message: message));
+        _scheduleRetry(message);
       }
     });
   }
 
-  Future<void> _pushBoxes(String accountId) async {
+  Future<int> _pushBoxes(String accountId) async {
+    var failures = 0;
     for (final box in local.unsyncedBoxes()) {
       try {
-        await remote.upsert(
+        final remoteRow = await remote.upsert(
           SupabaseTables.productionBoxes,
           tenant.stamp(box.toRemote(), accountId),
         );
+        final serverUpdatedAt = _serverUpdatedAt(remoteRow);
         await local.productionBoxes.put(
           box.id,
-          box.copyWith(syncStatus: LocalSyncFlag.synced),
+          box.copyWith(
+            syncStatus: LocalSyncFlag.synced,
+            updatedAt: serverUpdatedAt ?? box.updatedAt,
+          ),
         );
       } catch (error) {
+        failures++;
+        _health?.reportIssue(
+          SyncIssue(
+            scope: _scope,
+            table: SupabaseTables.productionBoxes,
+            recordId: box.id,
+            message:
+                'Gagal mengirim box lokal ${box.boxNumber}: ${summarizeSyncError(error)}',
+          ),
+        );
         debugPrint('Supabase push failed for box ${box.id}: $error');
       }
     }
+    return failures;
   }
 
   Future<void> _replaceWorkOrders() async {
@@ -169,4 +243,11 @@ Map<String, dynamic> _normalize(Map<String, dynamic> row) {
           ? (entry.value as double).toInt()
           : entry.value,
   };
+}
+
+DateTime? _serverUpdatedAt(Map<String, dynamic>? row) {
+  final raw = row?['updated_at'];
+  if (raw is DateTime) return raw.toUtc();
+  if (raw is String) return DateTime.tryParse(raw)?.toUtc();
+  return null;
 }

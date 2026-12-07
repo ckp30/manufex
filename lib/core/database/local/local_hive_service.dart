@@ -10,6 +10,10 @@ import 'package:manufex/core/database/local/local_work_order.dart';
 /// Call [open] after `Hive.init` or `Hive.initFlutter`. Adapters are
 /// registered by [registerLocalHiveAdapters], which is also invoked from the
 /// app-wide registrar.
+@Deprecated(
+  'Legacy local cache used by disabled LocalFirstSync. '
+  'Keep for rollback/data-compatibility only.',
+)
 class LocalHiveService {
   var _opened = false;
 
