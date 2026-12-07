@@ -34,10 +34,16 @@ comment on function public.current_subscription_account_id() is
 -- Drop unit FKs before changing the units primary key to a tenant composite.
 alter table public.inventory_items
   drop constraint if exists inventory_items_base_uom_id_fkey;
+alter table public.inventory_items
+  drop constraint if exists inventory_items_base_uom_tenant_fkey;
 alter table public.bills_of_materials
   drop constraint if exists bills_of_materials_base_uom_id_fkey;
 alter table public.bills_of_materials
+  drop constraint if exists bills_of_materials_base_uom_tenant_fkey;
+alter table public.bills_of_materials
   drop constraint if exists bills_of_materials_order_uom_id_fkey;
+alter table public.bills_of_materials
+  drop constraint if exists bills_of_materials_order_uom_tenant_fkey;
 
 -- Clear global unit seeds; tenants push their own copies after login.
 -- Disable the system-unit guard only for this wipe.

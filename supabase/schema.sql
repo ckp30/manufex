@@ -4,7 +4,9 @@
 -- work_orders and packaging_types are admin-managed master data.
 -- production_boxes are written by the floor and pushed when online.
 -- units_of_measure and inventory_items are the materials and supplies stock.
--- Clients own updated_at (last write wins). The server does not overwrite it.
+-- updated_at is server-authoritative for tenant floor tables (see
+-- sync_hardening.sql / server_time_sync.sql). Clients reconcile server
+-- updated_at after writes to keep cross-device ordering consistent.
 
 create extension if not exists pgcrypto;
 
@@ -314,7 +316,8 @@ create policy production_boxes_delete_floor
 -- Mix boxes are sealed packs whose packaging name is Campuran.
 -- Open boxes stay on the device, so this view only sees rows already pushed.
 drop view if exists public.custom_boxes;
-create or replace view public.mix_boxes
+drop view if exists public.mix_boxes;
+create view public.mix_boxes
 with (security_invoker = true) as
 select
   b.id,
@@ -847,12 +850,37 @@ create table if not exists public.subscriptions (
   period_end timestamptz not null,
   daily_quota_remaining integer,
   quota_day date not null default (now() at time zone 'utc')::date,
+  grace_until timestamptz,
+  cancel_at_period_end boolean not null default false,
+  canceled_at timestamptz,
+  pending_plan_id varchar references public.pricing_plans (id),
+  pending_billing_cycle text,
+  change_effective_at timestamptz,
+  auto_renew boolean not null default false,
+  provider text,
+  provider_customer_id text,
+  provider_subscription_id text,
+  last_payment_status text,
+  last_payment_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint subscriptions_account_unique unique (account_id),
   constraint subscriptions_account_not_blank check (char_length(btrim(account_id)) > 0),
   constraint subscriptions_billing_cycle_check check (billing_cycle in ('monthly', 'yearly')),
-  constraint subscriptions_status_check check (status in ('active', 'past_due', 'canceled')),
+  constraint subscriptions_status_check check (
+    status in (
+      'active',
+      'past_due',
+      'canceled',
+      'expired',
+      'pending_payment',
+      'suspended'
+    )
+  ),
+  constraint subscriptions_pending_billing_cycle_check check (
+    pending_billing_cycle is null
+    or pending_billing_cycle in ('monthly', 'yearly')
+  ),
   constraint subscriptions_period_order check (period_end > period_start),
   constraint subscriptions_quota_non_negative check (
     daily_quota_remaining is null or daily_quota_remaining >= 0
@@ -866,6 +894,12 @@ comment on table public.subscriptions is
   'One commercial subscription per issued account. Written by the billing service role after payment, not by the floor scanner.';
 comment on column public.subscriptions.daily_quota_remaining is
   'Transactions still allowed today. Null means the plan has no daily cap.';
+comment on column public.subscriptions.grace_until is
+  'End of grace for past_due. Access may be allowed with warning until this time.';
+comment on column public.subscriptions.cancel_at_period_end is
+  'If true, keep active until period_end then transition server-side.';
+comment on column public.subscriptions.pending_plan_id is
+  'Scheduled downgrade/plan change, typically effective at period_end.';
 
 create table if not exists public.billing_quotes (
   id uuid primary key default gen_random_uuid(),
@@ -1705,36 +1739,54 @@ create trigger units_of_measure_guard
 
 revoke all on function public.units_of_measure_guard() from public, anon, authenticated;
 
-insert into public.units_of_measure (
-  id, code, name_id, name_en, dimension, factor_units, system_defined
-)
-values
-  ('pcs', 'PCS', 'Pcs', 'Pieces', 'count', 1000000000, true),
-  ('pair', 'PASANG', 'Pasang', 'Pair', 'count', 2000000000, true),
-  ('dozen', 'LUSIN', 'Lusin', 'Dozen', 'count', 12000000000, true),
-  ('mg', 'MG', 'Miligram', 'Milligram', 'mass', 1000, true),
-  ('g', 'G', 'Gram', 'Gram', 'mass', 1000000, true),
-  ('kg', 'KG', 'Kilogram', 'Kilogram', 'mass', 1000000000, true),
-  ('t', 'TON', 'Ton', 'Tonne', 'mass', 1000000000000, true),
-  ('oz', 'OZ', 'Ons', 'Ounce', 'mass', 28349523, true),
-  ('lb', 'LB', 'Pon', 'Pound', 'mass', 453592370, true),
-  ('ml', 'ML', 'Mililiter', 'Milliliter', 'volume', 1000000, true),
-  ('cl', 'CL', 'Sentiliter', 'Centiliter', 'volume', 10000000, true),
-  ('l', 'L', 'Liter', 'Liter', 'volume', 1000000000, true),
-  ('m3', 'M3', 'Meter kubik', 'Cubic meter', 'volume', 1000000000000, true),
-  ('floz', 'FL OZ', 'Ons cair (US)', 'Fluid ounce (US)', 'volume', 29573530, true),
-  ('gal', 'GAL', 'Galon (US)', 'Gallon (US)', 'volume', 3785411784, true),
-  ('mm', 'MM', 'Milimeter', 'Millimeter', 'length', 1000000, true),
-  ('cm', 'CM', 'Sentimeter', 'Centimeter', 'length', 10000000, true),
-  ('m', 'M', 'Meter', 'Meter', 'length', 1000000000, true),
-  ('km', 'KM', 'Kilometer', 'Kilometer', 'length', 1000000000000, true),
-  ('in', 'IN', 'Inci', 'Inch', 'length', 25400000, true),
-  ('ft', 'FT', 'Kaki', 'Foot', 'length', 304800000, true),
-  ('yd', 'YD', 'Yard', 'Yard', 'length', 914400000, true),
-  ('cm2', 'CM2', 'Sentimeter persegi', 'Square centimeter', 'area', 100000, true),
-  ('m2', 'M2', 'Meter persegi', 'Square meter', 'area', 1000000000, true),
-  ('ft2', 'FT2', 'Kaki persegi', 'Square foot', 'area', 92903040, true)
-on conflict (id) do nothing;
+-- Seed global standard units only before tenant RLS hardening changes the
+-- primary key to (subscription_account_id, id). Hardened tenants push their own
+-- copies after login.
+do $$
+begin
+  if exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'units_of_measure'
+      and c.contype = 'p'
+      and pg_get_constraintdef(c.oid) = 'PRIMARY KEY (id)'
+  ) then
+    insert into public.units_of_measure (
+      id, code, name_id, name_en, dimension, factor_units, system_defined
+    )
+    values
+      ('pcs', 'PCS', 'Pcs', 'Pieces', 'count', 1000000000, true),
+      ('pair', 'PASANG', 'Pasang', 'Pair', 'count', 2000000000, true),
+      ('dozen', 'LUSIN', 'Lusin', 'Dozen', 'count', 12000000000, true),
+      ('mg', 'MG', 'Miligram', 'Milligram', 'mass', 1000, true),
+      ('g', 'G', 'Gram', 'Gram', 'mass', 1000000, true),
+      ('kg', 'KG', 'Kilogram', 'Kilogram', 'mass', 1000000000, true),
+      ('t', 'TON', 'Ton', 'Tonne', 'mass', 1000000000000, true),
+      ('oz', 'OZ', 'Ons', 'Ounce', 'mass', 28349523, true),
+      ('lb', 'LB', 'Pon', 'Pound', 'mass', 453592370, true),
+      ('ml', 'ML', 'Mililiter', 'Milliliter', 'volume', 1000000, true),
+      ('cl', 'CL', 'Sentiliter', 'Centiliter', 'volume', 10000000, true),
+      ('l', 'L', 'Liter', 'Liter', 'volume', 1000000000, true),
+      ('m3', 'M3', 'Meter kubik', 'Cubic meter', 'volume', 1000000000000, true),
+      ('floz', 'FL OZ', 'Ons cair (US)', 'Fluid ounce (US)', 'volume', 29573530, true),
+      ('gal', 'GAL', 'Galon (US)', 'Gallon (US)', 'volume', 3785411784, true),
+      ('mm', 'MM', 'Milimeter', 'Millimeter', 'length', 1000000, true),
+      ('cm', 'CM', 'Sentimeter', 'Centimeter', 'length', 10000000, true),
+      ('m', 'M', 'Meter', 'Meter', 'length', 1000000000, true),
+      ('km', 'KM', 'Kilometer', 'Kilometer', 'length', 1000000000000, true),
+      ('in', 'IN', 'Inci', 'Inch', 'length', 25400000, true),
+      ('ft', 'FT', 'Kaki', 'Foot', 'length', 304800000, true),
+      ('yd', 'YD', 'Yard', 'Yard', 'length', 914400000, true),
+      ('cm2', 'CM2', 'Sentimeter persegi', 'Square centimeter', 'area', 100000, true),
+      ('m2', 'M2', 'Meter persegi', 'Square meter', 'area', 1000000000, true),
+      ('ft2', 'FT2', 'Kaki persegi', 'Square foot', 'area', 92903040, true)
+    on conflict (id) do nothing;
+  end if;
+end;
+$$;
 
 grant select, insert, update, delete on table public.units_of_measure to anon, authenticated;
 grant select, insert, update, delete on table public.inventory_items to anon, authenticated;
@@ -1917,6 +1969,119 @@ grant execute on function public.current_subscription_account_id() to authentica
 comment on function public.current_subscription_account_id() is
   'Subscription account for the signed-in floor employee. Used by tenant RLS policies.';
 
+-- Phase A/B read-only entitlement. Hardened forms also live in
+-- supabase/subscription_entitlement.sql and supabase/subscription_lifecycle.sql.
+drop policy if exists subscriptions_employee_read on public.subscriptions;
+create policy subscriptions_employee_read
+  on public.subscriptions
+  for select
+  to authenticated
+  using (
+    account_id in (
+      select subscription_account_id::text
+      from public.employees
+      where auth_user_id = auth.uid()
+        and subscription_account_id is not null
+    )
+  );
+
+drop function if exists public.current_subscription_entitlement();
+create function public.current_subscription_entitlement()
+returns table (
+  account_id text,
+  plan_id varchar,
+  status text,
+  billing_cycle text,
+  period_start timestamptz,
+  period_end timestamptz,
+  daily_quota_remaining integer,
+  grace_until timestamptz,
+  cancel_at_period_end boolean,
+  pending_plan_id varchar,
+  pending_billing_cycle text,
+  is_active boolean,
+  has_access boolean
+)
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  select
+    s.account_id,
+    s.plan_id,
+    s.status,
+    s.billing_cycle,
+    s.period_start,
+    s.period_end,
+    s.daily_quota_remaining,
+    s.grace_until,
+    s.cancel_at_period_end,
+    s.pending_plan_id,
+    s.pending_billing_cycle,
+    (s.status = 'active' and s.period_end > now()) as is_active,
+    (
+      (s.status = 'active' and s.period_end > now())
+      or (
+        s.status = 'past_due'
+        and s.grace_until is not null
+        and s.grace_until >= now()
+      )
+    ) as has_access
+  from public.subscriptions s
+  where s.account_id = public.current_subscription_account_id()::text
+  limit 1;
+$$;
+
+revoke all on function public.current_subscription_entitlement() from public, anon;
+grant execute on function public.current_subscription_entitlement() to authenticated;
+
+create or replace function public.has_active_subscription(p_plan_id text default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.subscriptions s
+    where s.account_id = public.current_subscription_account_id()::text
+      and s.status = 'active'
+      and s.period_end > now()
+      and (p_plan_id is null or btrim(p_plan_id) = '' or s.plan_id = p_plan_id)
+  );
+$$;
+
+revoke all on function public.has_active_subscription(text) from public, anon;
+grant execute on function public.has_active_subscription(text) to authenticated;
+
+create or replace function public.has_subscription_access(p_plan_id text default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.subscriptions s
+    where s.account_id = public.current_subscription_account_id()::text
+      and (
+        (s.status = 'active' and s.period_end > now())
+        or (
+          s.status = 'past_due'
+          and s.grace_until is not null
+          and s.grace_until >= now()
+        )
+      )
+      and (p_plan_id is null or btrim(p_plan_id) = '' or s.plan_id = p_plan_id)
+  );
+$$;
+
+revoke all on function public.has_subscription_access(text) from public, anon;
+grant execute on function public.has_subscription_access(text) to authenticated;
+
 -- Drop unit FKs before changing the units primary key to a tenant composite.
 alter table public.inventory_items
   drop constraint if exists inventory_items_base_uom_id_fkey;
@@ -1924,6 +2089,12 @@ alter table public.bills_of_materials
   drop constraint if exists bills_of_materials_base_uom_id_fkey;
 alter table public.bills_of_materials
   drop constraint if exists bills_of_materials_order_uom_id_fkey;
+alter table public.inventory_items
+  drop constraint if exists inventory_items_base_uom_tenant_fkey;
+alter table public.bills_of_materials
+  drop constraint if exists bills_of_materials_base_uom_tenant_fkey;
+alter table public.bills_of_materials
+  drop constraint if exists bills_of_materials_order_uom_tenant_fkey;
 
 -- Clear global unit seeds; tenants push their own copies after login.
 -- Disable the system-unit guard only for this wipe.
@@ -1992,11 +2163,28 @@ end;
 $$;
 
 -- Units: composite primary key so each tenant can own id=pcs, id=kg, …
-alter table public.units_of_measure drop constraint if exists units_of_measure_pkey;
 alter table public.units_of_measure
   alter column subscription_account_id set not null;
-alter table public.units_of_measure
-  add primary key (subscription_account_id, id);
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'units_of_measure'
+      and c.contype = 'p'
+      and pg_get_constraintdef(c.oid) =
+        'PRIMARY KEY (subscription_account_id, id)'
+  ) then
+    alter table public.units_of_measure
+      drop constraint if exists units_of_measure_pkey;
+    alter table public.units_of_measure
+      add primary key (subscription_account_id, id);
+  end if;
+end;
+$$;
 
 drop index if exists units_of_measure_code_upper_idx;
 create unique index if not exists units_of_measure_account_code_upper_idx
@@ -2009,16 +2197,33 @@ create trigger units_of_measure_guard
   execute function public.units_of_measure_guard();
 
 -- Label templates: one "default" layout per tenant.
-alter table public.label_templates drop constraint if exists label_templates_pkey;
-update public.label_templates
-set subscription_account_id = null
-where subscription_account_id is null;
--- Orphan templates without a tenant cannot participate in the composite key.
-delete from public.label_templates where subscription_account_id is null;
-alter table public.label_templates
-  alter column subscription_account_id set not null;
-alter table public.label_templates
-  add primary key (subscription_account_id, id);
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'label_templates'
+      and c.contype = 'p'
+      and pg_get_constraintdef(c.oid) =
+        'PRIMARY KEY (subscription_account_id, id)'
+  ) then
+    alter table public.label_templates
+      drop constraint if exists label_templates_pkey;
+    update public.label_templates
+    set subscription_account_id = null
+    where subscription_account_id is null;
+    -- Orphan templates without a tenant cannot participate in the composite key.
+    delete from public.label_templates where subscription_account_id is null;
+    alter table public.label_templates
+      alter column subscription_account_id set not null;
+    alter table public.label_templates
+      add primary key (subscription_account_id, id);
+  end if;
+end;
+$$;
 
 -- Per-tenant uniqueness for master codes.
 alter table public.work_orders drop constraint if exists work_orders_wo_code_unique;
@@ -2147,7 +2352,8 @@ end;
 $$;
 
 -- mix_boxes follows production_boxes RLS via security_invoker.
-create or replace view public.mix_boxes
+drop view if exists public.mix_boxes;
+create view public.mix_boxes
 with (security_invoker = true) as
 select
   b.id,
