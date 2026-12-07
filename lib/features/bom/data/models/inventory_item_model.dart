@@ -45,6 +45,36 @@ class InventoryItemModel {
   @HiveField(11)
   final int categoryIndex;
 
+  InventoryItemModel copyWith({
+    String? id,
+    String? code,
+    String? name,
+    int? kindIndex,
+    int? sectorIndex,
+    String? baseUomId,
+    String? description,
+    bool? active,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    int? stockUnits,
+    int? categoryIndex,
+  }) {
+    return InventoryItemModel(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      name: name ?? this.name,
+      kindIndex: kindIndex ?? this.kindIndex,
+      sectorIndex: sectorIndex ?? this.sectorIndex,
+      baseUomId: baseUomId ?? this.baseUomId,
+      description: description ?? this.description,
+      active: active ?? this.active,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      stockUnits: stockUnits ?? this.stockUnits,
+      categoryIndex: categoryIndex ?? this.categoryIndex,
+    );
+  }
+
   factory InventoryItemModel.fromEntity(InventoryItem entity) {
     return InventoryItemModel(
       id: entity.id,

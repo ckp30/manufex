@@ -1,10 +1,10 @@
 import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/core/sop/audit_log_service.dart';
 import 'package:manufex/core/sop/sop_json_store.dart';
-import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/models/production_box_model.dart';
 import 'package:manufex/features/production/domain/entities/production_box_status.dart';
+import 'package:manufex/features/production/domain/rules/production_box_rules.dart';
 import 'package:uuid/uuid.dart';
 
 enum QcInspectionKind { inLine, finalInspection }
@@ -124,9 +124,7 @@ class QcInspectionService {
     if (box == null) {
       throw const NotFoundException('Production box not found.');
     }
-    if (box.currentStatus == ProductionBoxStatus.locked) {
-      throw const CacheException('Box is already locked.');
-    }
+    ProductionBoxRules.ensureCanInspect(box.currentStatus);
     if (sampleSize < 0 || passedQty < 0 || reworkQty < 0 || rejectedQty < 0) {
       throw const CacheException('Inspection quantities cannot be negative.');
     }
@@ -138,13 +136,19 @@ class QcInspectionService {
 
     final now = _clock();
     var coa = '';
-    if (disposition == QcDisposition.passed) {
+    final nextStatus = ProductionBoxRules.statusAfterInspection(
+      passed: disposition == QcDisposition.passed,
+      locked: disposition == QcDisposition.locked,
+    );
+
+    // Apply box transition before recording so state and record stay consistent.
+    if (nextStatus == ProductionBoxStatus.qcPassed) {
+      await _boxes.markQcPassed(box.id, at: now);
       coa =
           'CoA ${box.uniqueCode} · passed $passedQty / sample $sampleSize · '
           '${now.toIso8601String()}';
-      await _setBoxStatus(box, ProductionBoxStatus.qcPassed);
-    } else if (disposition == QcDisposition.locked) {
-      await _setBoxStatus(box, ProductionBoxStatus.locked);
+    } else if (nextStatus == ProductionBoxStatus.locked) {
+      await _boxes.markLocked(box.id, at: now);
     }
 
     final inspection = QcInspection(
@@ -172,19 +176,5 @@ class QcInspectionService {
       summary: '${disposition.name} for ${box.uniqueCode}',
     );
     return inspection;
-  }
-
-  Future<void> _setBoxStatus(
-    ProductionBoxModel box,
-    ProductionBoxStatus status,
-  ) async {
-    await _boxes.put(
-      box.copyWith(
-        currentStatus: status,
-        updatedAt: _clock(),
-        syncStatus: SyncStatus.pending,
-        clearLastSyncedAt: true,
-      ),
-    );
   }
 }

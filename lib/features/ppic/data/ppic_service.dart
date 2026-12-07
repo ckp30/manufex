@@ -149,21 +149,37 @@ class PpicService {
     required String productName,
     required int targetQuantity,
     required String barcode,
+    String? woNumber,
     String lineName = 'Line-1',
     DateTime? targetStart,
     DateTime? targetEnd,
     String? salesOrderId,
   }) async {
+    final product = productName.trim();
+    if (product.isEmpty) {
+      throw const CacheException('Product name is required.');
+    }
     if (targetQuantity <= 0) {
       throw const CacheException('Target quantity must be at least 1.');
     }
     final now = _clock();
     final id = _uuid.v4();
+    final customNumber = woNumber?.trim() ?? '';
+    final number = customNumber.isEmpty
+        ? 'WO-${now.millisecondsSinceEpoch % 1000000}'
+        : customNumber;
+    final code = barcode.trim().isEmpty ? product : barcode.trim();
+    if (_workOrders.findByNumber(number) != null) {
+      throw const CacheException('That work order number is already used.');
+    }
+    if (_workOrders.findByBarcode(code) != null) {
+      throw const CacheException('That barcode is already used.');
+    }
     final model = WorkOrderModel(
       id: id,
-      woNumber: 'WO-${now.millisecondsSinceEpoch % 1000000}',
-      productName: productName.trim(),
-      barcode: barcode.trim().isEmpty ? productName.trim() : barcode.trim(),
+      woNumber: number,
+      productName: product,
+      barcode: code,
       targetQuantity: targetQuantity,
       status: WorkOrderStatus.pendingPlanning,
       createdAt: now,

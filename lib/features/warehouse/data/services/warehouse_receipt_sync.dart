@@ -12,6 +12,8 @@ import 'package:manufex/features/production/domain/entities/production_box_statu
 import 'package:manufex/features/production/domain/production_codes.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
 import 'package:manufex/features/warehouse/data/services/warehouse_receipt_api.dart';
+import 'package:manufex/core/error/error_sanitizer.dart';
+import 'package:manufex/core/sync/sync_health.dart';
 
 /// Sends completed receipts when the device reconnects.
 class WarehouseReceiptSync {
@@ -27,6 +29,7 @@ class WarehouseReceiptSync {
     TenantContext? tenant,
     Stream<bool>? onOnline,
     SyncGate? gate,
+    SyncHealthStore? health,
   }) : _api = api,
        _remote = remote,
        _boxes = boxes,
@@ -42,7 +45,8 @@ class WarehouseReceiptSync {
              resolveAccountId: () async => null,
            ),
        _onOnline = onOnline,
-       _gate = gate ?? SyncGate();
+       _gate = gate ?? SyncGate(),
+       _health = health;
 
   final WarehouseReceiptApi _api;
   final RemoteTableApi _remote;
@@ -55,14 +59,39 @@ class WarehouseReceiptSync {
   final TenantContext _tenant;
   final Stream<bool>? _onOnline;
   final SyncGate _gate;
+  final SyncHealthStore? _health;
+
+  static const _scope = 'warehouse_receipts';
 
   Future<void>? _inFlight;
   StreamSubscription<bool>? _subscription;
+  Timer? _retryTimer;
+  final SyncBackoff _backoff = SyncBackoff();
 
   Future<void> start() async {
     await sync();
     _subscription ??= _onOnline?.listen((online) {
-      if (online) unawaited(sync());
+      if (online) {
+        _backoff.reset();
+        unawaited(sync());
+      } else {
+        _retryTimer?.cancel();
+        _health?.markOffline(_scope, message: 'Perangkat offline');
+      }
+    });
+  }
+
+  void _scheduleRetry(String message) {
+    _retryTimer?.cancel();
+    if (!_isReady() || !_tenant.hasSession) return;
+    final delay = _backoff.nextDelay();
+    _health?.markFailure(
+      _scope,
+      message: message,
+      nextRetryAt: DateTime.now().toUtc().add(delay),
+    );
+    _retryTimer = Timer(delay, () {
+      unawaited(sync());
     });
   }
 
@@ -79,11 +108,27 @@ class WarehouseReceiptSync {
 
   Future<void> _run() {
     return _gate.run(() async {
+      _health?.markSyncing(_scope);
       try {
-        if (!await _isOnline()) return;
-        if (!_tenant.hasSession) return;
+        if (!await _isOnline()) {
+          _health?.markOffline(_scope, message: 'Perangkat offline');
+          return;
+        }
+        if (!_tenant.hasSession) {
+          _health?.markOffline(
+            _scope,
+            message: 'Sinkronisasi cloud tidak aktif (sesi lokal)',
+          );
+          _backoff.reset();
+          return;
+        }
         final accountId = await _tenant.accountId();
-        if (accountId == null || accountId.isEmpty) return;
+        if (accountId == null || accountId.isEmpty) {
+          _health?.markFailure(_scope, message: 'Tenant tidak tersedia');
+          return;
+        }
+        _health?.clearScopeIssues(_scope);
+        var failures = 0;
         for (final inbound in _inbounds.pendingSync()) {
           final box = _boxes.getById(inbound.productionBoxId);
           if (box != null &&
@@ -102,6 +147,8 @@ class WarehouseReceiptSync {
           final syncedAt = (box?.updatedAt ?? inbound.updatedAt).toUtc();
           try {
             var boxDelivered = false;
+            DateTime? boxServerUpdatedAt;
+            DateTime? receiptServerUpdatedAt;
             if (_api.deliversRemotely &&
                 box != null &&
                 order != null &&
@@ -127,7 +174,7 @@ class WarehouseReceiptSync {
                   order != null &&
                   packaging != null &&
                   sequence != null) {
-                await _remote.upsert(
+                final boxRow = await _remote.upsert(
                   SupabaseTables.productionBoxes,
                   _tenant.stamp({
                     'id': box.id,
@@ -142,10 +189,11 @@ class WarehouseReceiptSync {
                     'updated_at': syncedAt.toIso8601String(),
                   }, accountId),
                 );
+                boxServerUpdatedAt = _serverUpdatedAt(boxRow);
                 boxDelivered = true;
               }
               try {
-                await _remote.upsert(
+                final receiptRow = await _remote.upsert(
                   SupabaseTables.warehouseReceipts,
                   _tenant.stamp({
                     'id': inbound.id,
@@ -159,24 +207,72 @@ class WarehouseReceiptSync {
                     'updated_at': inbound.updatedAt.toUtc().toIso8601String(),
                   }, accountId),
                 );
+                receiptServerUpdatedAt = _serverUpdatedAt(receiptRow);
                 receiptDelivered = true;
               } catch (error, stackTrace) {
+                failures++;
+                _health?.reportIssue(
+                  SyncIssue(
+                    scope: _scope,
+                    table: SupabaseTables.warehouseReceipts,
+                    recordId: inbound.id,
+                    message:
+                        'Gagal mengirim penerimaan gudang. ${summarizeSyncError(error, entity: 'warehouse_receipts')}',
+                  ),
+                );
                 debugPrint('Warehouse receipt row failed: $error\n$stackTrace');
               }
             }
             if (box != null && boxDelivered) {
-              await _boxes.markSynced(box.id, syncedAt: syncedAt);
+              await _boxes.markSynced(
+                box.id,
+                syncedAt: syncedAt,
+                serverUpdatedAt: boxServerUpdatedAt,
+              );
             }
             if (receiptDelivered || (!_isReady() && boxDelivered)) {
-              await _inbounds.markSynced(inbound.id, syncedAt: syncedAt);
+              await _inbounds.markSynced(
+                inbound.id,
+                syncedAt: syncedAt,
+                serverUpdatedAt: receiptServerUpdatedAt,
+              );
             }
           } catch (error, stackTrace) {
+            failures++;
+            _health?.reportIssue(
+              SyncIssue(
+                scope: _scope,
+                table: SupabaseTables.warehouseReceipts,
+                recordId: inbound.id,
+                message:
+                    'Gagal sinkron penerimaan gudang. ${summarizeSyncError(error, entity: 'warehouse_receipts')}',
+              ),
+            );
             debugPrint('Warehouse receipt sync failed: $error\n$stackTrace');
           }
         }
+        if (failures > 0) {
+          _scheduleRetry(
+            '$failures penerimaan gudang belum berhasil disinkronkan',
+          );
+          return;
+        }
+        _backoff.reset();
+        _health?.markSuccess(_scope);
       } catch (error, stackTrace) {
-        debugPrint('Warehouse receipt sync failed: $error\n$stackTrace');
+        final message =
+            'Sinkronisasi gudang gagal. ${summarizeSyncError(error, entity: 'warehouse_receipts')}';
+        debugPrint('Warehouse receipt sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+        _health?.reportIssue(SyncIssue(scope: _scope, message: message));
+        _scheduleRetry(message);
       }
     });
+  }
+
+  DateTime? _serverUpdatedAt(Map<String, dynamic>? row) {
+    final raw = row?['updated_at'];
+    if (raw is DateTime) return raw.toUtc();
+    if (raw is String) return DateTime.tryParse(raw)?.toUtc();
+    return null;
   }
 }

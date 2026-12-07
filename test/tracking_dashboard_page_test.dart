@@ -13,6 +13,8 @@ import 'package:manufex/features/auth/domain/usecases/login.dart';
 import 'package:manufex/features/auth/domain/usecases/logout.dart';
 import 'package:manufex/features/auth/domain/usecases/restore_session.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:get_it/get_it.dart';
+import 'package:manufex/core/sync/sync_health.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_service.dart';
 import 'package:manufex/features/dashboard/domain/production_tracking.dart';
@@ -79,7 +81,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('shows welcome, empty KPIs, and workspace CTA', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1600));
+    final sl = GetIt.instance;
+    await sl.reset();
+    sl.registerSingleton(SyncHealthStore());
+    addTearDown(sl.reset);
+
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     const user = User(

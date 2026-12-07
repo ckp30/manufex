@@ -5,8 +5,8 @@ import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/data/models/production_box_model.dart';
-import 'package:manufex/features/production/domain/entities/production_box_status.dart';
 import 'package:manufex/features/production/domain/mix_box.dart';
+import 'package:manufex/features/production/domain/rules/production_box_rules.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 import 'package:manufex/features/warehouse/domain/entities/warehouse_manifest.dart';
@@ -163,12 +163,10 @@ class WarehouseReceiptService {
     if (box == null) {
       throw const NotFoundException('No box matches this QR code.');
     }
-    if (box.currentStatus == ProductionBoxStatus.inProduction) {
-      throw const CacheException('This box is still in production.');
-    }
-    if (box.currentStatus == ProductionBoxStatus.locked) {
-      throw const CacheException('This box is locked by QC quarantine.');
-    }
+    ProductionBoxRules.ensureCanReceive(
+      status: box.currentStatus,
+      allowCompletedAsIdempotent: true,
+    );
     return _manifestForBox(box);
   }
 
@@ -179,12 +177,10 @@ class WarehouseReceiptService {
     if (box == null) {
       throw const NotFoundException('No box matches this QR code.');
     }
-    if (box.currentStatus == ProductionBoxStatus.inProduction) {
-      throw const CacheException('This box is still in production.');
-    }
-    if (box.currentStatus == ProductionBoxStatus.locked) {
-      throw const CacheException('This box is locked by QC quarantine.');
-    }
+    ProductionBoxRules.ensureCanReceive(
+      status: box.currentStatus,
+      allowCompletedAsIdempotent: true,
+    );
     final now = _clock();
     final existing = _inbounds.findByProductionBox(box.id);
     final inbound = WarehouseInboundModel(

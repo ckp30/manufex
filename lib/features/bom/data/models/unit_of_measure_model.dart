@@ -36,6 +36,30 @@ class UnitOfMeasureModel {
   @HiveField(8)
   final DateTime? updatedAt;
 
+  UnitOfMeasureModel copyWith({
+    String? id,
+    String? code,
+    String? nameId,
+    String? nameEn,
+    int? dimensionIndex,
+    int? factorUnits,
+    bool? systemDefined,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return UnitOfMeasureModel(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      nameId: nameId ?? this.nameId,
+      nameEn: nameEn ?? this.nameEn,
+      dimensionIndex: dimensionIndex ?? this.dimensionIndex,
+      factorUnits: factorUnits ?? this.factorUnits,
+      systemDefined: systemDefined ?? this.systemDefined,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
   factory UnitOfMeasureModel.fromEntity(
     UnitOfMeasure entity, {
     DateTime? createdAt,

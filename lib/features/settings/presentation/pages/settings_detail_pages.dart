@@ -11,9 +11,9 @@ import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/settings/presentation/settings_scaffold.dart';
-import 'package:manufex/features/sop/data/sop_trial_seed.dart';
 import 'package:manufex/app/locale/app_language.dart';
 import 'package:manufex/app/locale/app_strings.dart';
+import 'package:manufex/core/sync/sync_status_banner.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -159,56 +159,14 @@ class _StoragePageState extends State<StoragePage> {
       ..showSnackBar(SnackBar(content: Text(text.clearCacheDone)));
   }
 
-  Future<void> _reloadDummy(AppStrings text) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(text.reloadDummyData),
-          content: Text(text.reloadDummyDataBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(text.cancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 40),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(text.reloadDummyData),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _erasing = true);
-    try {
-      await sl<SopTrialSeed>().reload();
-      await sl<BomDirectory>().ensureStandardUnits();
-      await _load();
-    } on Object {
-      if (!mounted) return;
-      setState(() => _erasing = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(text.reloadDummyDataFailed)));
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _erasing = false);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text.reloadDummyDataDone)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final text = AppStrings.of(context);
     return SettingsScaffold(
       title: text.storage,
       children: [
+        const SyncStatusBanner(),
+        const SizedBox(height: 12),
         SettingsNote(text.storageBody),
         _Fact(label: text.storage, value: _cacheLabel),
         const SizedBox(height: 8),
@@ -216,15 +174,6 @@ class _StoragePageState extends State<StoragePage> {
           onPressed: _erasing ? null : () => _clearCache(text),
           icon: const Icon(Icons.cached_outlined),
           label: Text(text.clearCache),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-          ),
-          onPressed: _erasing ? null : () => _reloadDummy(text),
-          icon: const Icon(Icons.restart_alt_rounded),
-          label: Text(text.reloadDummyData),
         ),
       ],
     );

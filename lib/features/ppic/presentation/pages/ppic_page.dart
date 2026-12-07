@@ -20,6 +20,7 @@ class PpicPage extends StatefulWidget {
 
 class _PpicPageState extends State<PpicPage> {
   final _ppic = sl<PpicService>();
+  final _woNumber = TextEditingController();
   final _product = TextEditingController();
   final _qty = TextEditingController(text: '100');
   final _barcode = TextEditingController();
@@ -33,6 +34,7 @@ class _PpicPageState extends State<PpicPage> {
 
   @override
   void dispose() {
+    _woNumber.dispose();
     _product.dispose();
     _qty.dispose();
     _barcode.dispose();
@@ -76,6 +78,7 @@ class _PpicPageState extends State<PpicPage> {
     setState(() => _error = null);
     try {
       await _ppic.createWorkOrder(
+        woNumber: _woNumber.text,
         productName: _product.text,
         targetQuantity: int.tryParse(_qty.text.trim()) ?? 0,
         barcode: _barcode.text,
@@ -124,7 +127,10 @@ class _PpicPageState extends State<PpicPage> {
           children: [
             const SopChecklistCard(role: UserRole.ppic),
             const SizedBox(height: 16),
-            Text('Demand pending planning', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Demand pending planning',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final so in _demand)
               Card(
                 child: Padding(
@@ -137,7 +143,9 @@ class _PpicPageState extends State<PpicPage> {
                           children: [
                             Text(
                               '${so.soNumber} · ${so.productName}',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
                               '${so.buyerName} · ${so.quantity}',
@@ -160,6 +168,13 @@ class _PpicPageState extends State<PpicPage> {
             if (_demand.isEmpty)
               const Text('Belum ada SO pending. Buat demand manual di bawah.'),
             const SizedBox(height: 16),
+            TextField(
+              controller: _woNumber,
+              decoration: const InputDecoration(
+                labelText: 'Nomor WO (opsional)',
+                hintText: 'Kosongkan untuk nomor otomatis',
+              ),
+            ),
             TextField(
               controller: _product,
               decoration: const InputDecoration(labelText: 'Produk'),
@@ -184,12 +199,18 @@ class _PpicPageState extends State<PpicPage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton(onPressed: _runMrp, child: const Text('MRP Run')),
+                OutlinedButton(
+                  onPressed: _runMrp,
+                  child: const Text('MRP Run'),
+                ),
                 OutlinedButton(
                   onPressed: _mrp == null ? null : _createPrs,
                   child: const Text('Buat PR'),
                 ),
-                FilledButton(onPressed: _createWo, child: const Text('Buat WO')),
+                FilledButton(
+                  onPressed: _createWo,
+                  child: const Text('Buat WO'),
+                ),
               ],
             ),
             if (_mrp != null) ...[
@@ -209,7 +230,10 @@ class _PpicPageState extends State<PpicPage> {
                 ),
             ],
             const SizedBox(height: 24),
-            Text('Purchase requisitions', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Purchase requisitions',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final pr in _prs)
               ListTile(
                 dense: true,
@@ -217,7 +241,10 @@ class _PpicPageState extends State<PpicPage> {
                 subtitle: Text('${pr.quantity} ${pr.unit} · ${pr.status.name}'),
               ),
             const SizedBox(height: 16),
-            Text('WO planning queue', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'WO planning queue',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final order in _queue)
               Card(
                 child: Padding(
@@ -230,7 +257,9 @@ class _PpicPageState extends State<PpicPage> {
                           children: [
                             Text(
                               '${order.woNumber} · ${order.productName}',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
                               '${order.targetQuantity} pcs · ${order.status.storageValue}',

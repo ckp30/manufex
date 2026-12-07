@@ -47,10 +47,18 @@ class WarehouseInboundLocalService
     return super.put(item);
   }
 
-  Future<void> markSynced(String id, {required DateTime syncedAt}) {
+  Future<void> markSynced(
+    String id, {
+    required DateTime syncedAt,
+    DateTime? serverUpdatedAt,
+  }) {
     final current = getByIdOrThrow(id);
     return super.put(
-      current.copyWith(syncStatus: SyncStatus.synced, lastSyncedAt: syncedAt),
+      current.copyWith(
+        syncStatus: SyncStatus.synced,
+        lastSyncedAt: syncedAt,
+        updatedAt: serverUpdatedAt ?? current.updatedAt,
+      ),
     );
   }
 }

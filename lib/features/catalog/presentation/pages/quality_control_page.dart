@@ -500,10 +500,11 @@ class _RejectRepairDialog extends StatelessWidget {
               data: qr,
               version: QrVersions.auto,
               size: 136,
+              padding: EdgeInsets.zero,
               backgroundColor: Colors.white,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             qr,
             textAlign: TextAlign.center,

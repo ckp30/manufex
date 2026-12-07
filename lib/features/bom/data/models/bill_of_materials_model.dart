@@ -207,6 +207,43 @@ class BillOfMaterialsModel {
   @HiveField(13)
   final String orderUomId;
 
+  BillOfMaterialsModel copyWith({
+    String? id,
+    String? code,
+    String? parentItemId,
+    String? version,
+    int? baseQuantityUnits,
+    String? baseUomId,
+    int? statusIndex,
+    String? notes,
+    List<BomLineModel>? lines,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? parentCatalogId,
+    int? orderQuantityUnits,
+    bool clearOrderQuantityUnits = false,
+    String? orderUomId,
+  }) {
+    return BillOfMaterialsModel(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      parentItemId: parentItemId ?? this.parentItemId,
+      version: version ?? this.version,
+      baseQuantityUnits: baseQuantityUnits ?? this.baseQuantityUnits,
+      baseUomId: baseUomId ?? this.baseUomId,
+      statusIndex: statusIndex ?? this.statusIndex,
+      notes: notes ?? this.notes,
+      lines: lines ?? this.lines,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      parentCatalogId: parentCatalogId ?? this.parentCatalogId,
+      orderQuantityUnits: clearOrderQuantityUnits
+          ? null
+          : (orderQuantityUnits ?? this.orderQuantityUnits),
+      orderUomId: orderUomId ?? this.orderUomId,
+    );
+  }
+
   factory BillOfMaterialsModel.fromEntity(BillOfMaterials entity) {
     return BillOfMaterialsModel(
       id: entity.id,

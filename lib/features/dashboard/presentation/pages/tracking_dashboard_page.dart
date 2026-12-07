@@ -76,10 +76,23 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
     scheduleMicrotask(_reload);
   }
 
-  Future<void> _reload() async {
-    final next = await _tracking.loadPreferRemote();
-    if (!mounted) return;
-    setState(() => _snapshot = next);
+  var _refreshing = false;
+  var _loadingRemote = false;
+
+  Future<void> _reload({bool showSkeleton = false}) async {
+    if (_loadingRemote) return;
+    _loadingRemote = true;
+    if (showSkeleton && mounted) setState(() => _refreshing = true);
+    try {
+      final next = await _tracking.loadPreferRemote();
+      if (!mounted) return;
+      setState(() => _snapshot = next);
+    } finally {
+      _loadingRemote = false;
+      if (mounted && _refreshing) {
+        setState(() => _refreshing = false);
+      }
+    }
   }
 
   @override
@@ -97,8 +110,10 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
         ),
         body: RefreshIndicator(
           color: AppColors.mint,
-          onRefresh: () async => _reload(),
-          child: ListView(
+          onRefresh: () => _reload(showSkeleton: true),
+          child: _RefreshShaderMask(
+            active: _refreshing,
+            child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
             children: [
@@ -142,8 +157,178 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
                   const SizedBox(height: 8),
                 ],
             ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RefreshShaderMask extends StatefulWidget {
+  const _RefreshShaderMask({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_RefreshShaderMask> createState() => _RefreshShaderMaskState();
+}
+
+class _RefreshShaderMaskState extends State<_RefreshShaderMask>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RefreshShaderMask oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.active && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = (_controller.value * 2) - 1;
+        return ShaderMask(
+          blendMode: BlendMode.modulate,
+          shaderCallback: (bounds) {
+            return LinearGradient(
+              begin: Alignment(-1.0 + t, 0),
+              end: Alignment(1.0 + t, 0),
+              colors: const [
+                Color(0xFF64748B),
+                Color(0xFFF8FAFC),
+                Color(0xFFCBD5E1),
+                Color(0xFFF8FAFC),
+                Color(0xFF64748B),
+              ],
+              stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+            ).createShader(bounds);
+          },
+          child: child,
+        );
+      },
+      child: const _DashboardRefreshSkeleton(),
+    );
+  }
+}
+
+class _DashboardRefreshSkeleton extends StatelessWidget {
+  const _DashboardRefreshSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+      children: const [
+        _SkeletonCard(height: 96, radius: 22),
+        SizedBox(height: 12),
+        _SkeletonCard(height: 56, radius: 14),
+        SizedBox(height: 16),
+        _SkeletonCard(height: 140, radius: 22),
+        SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _SkeletonCard(height: 96, radius: 18)),
+            SizedBox(width: 12),
+            Expanded(child: _SkeletonCard(height: 96, radius: 18)),
+          ],
+        ),
+        SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _SkeletonCard(height: 96, radius: 18)),
+            SizedBox(width: 12),
+            Expanded(child: _SkeletonCard(height: 96, radius: 18)),
+          ],
+        ),
+        SizedBox(height: 20),
+        _SkeletonLine(width: 160, height: 14),
+        SizedBox(height: 10),
+        _SkeletonCard(height: 76, radius: 16),
+        SizedBox(height: 8),
+        _SkeletonCard(height: 76, radius: 16),
+        SizedBox(height: 8),
+        _SkeletonCard(height: 76, radius: 16),
+      ],
+    );
+  }
+}
+
+class _SkeletonCard extends StatelessWidget {
+  const _SkeletonCard({required this.height, this.radius = 16});
+
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = height <= 64;
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.55)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: compact
+          ? const Align(
+              alignment: Alignment.centerLeft,
+              child: _SkeletonLine(width: 160, height: 10),
+            )
+          : const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonLine(width: 110, height: 10),
+                Spacer(),
+                _SkeletonLine(width: double.infinity, height: 10),
+                SizedBox(height: 8),
+                _SkeletonLine(width: 160, height: 10),
+              ],
+            ),
+    );
+  }
+}
+
+class _SkeletonLine extends StatelessWidget {
+  const _SkeletonLine({required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
       ),
     );
   }
@@ -598,61 +783,276 @@ class _RecentBoxTile extends StatelessWidget {
   final RecentBoxProgress box;
   final AppStrings text;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
+  bool get _isClosed {
+    final s = box.statusLabel.toLowerCase();
+    return s == 'completed' || s == 'qc-passed' || s == 'locked';
+  }
+
+  Color get _statusColor {
+    final s = box.statusLabel.toLowerCase();
+    if (s == 'in-production') return AppColors.indigo;
+    if (s == 'in-transit') return AppColors.amber;
+    if (s == 'qc-passed') return AppColors.mint;
+    if (s == 'locked') return AppColors.rose;
+    return AppColors.mint;
+  }
+
+  IconData get _statusIcon {
+    final s = box.statusLabel.toLowerCase();
+    if (s == 'in-production') return Icons.precision_manufacturing_rounded;
+    if (s == 'in-transit') return Icons.local_shipping_outlined;
+    if (s == 'qc-passed') return Icons.verified_rounded;
+    if (s == 'locked') return Icons.lock_outline_rounded;
+    return Icons.inventory_2_outlined;
+  }
+
+  void _openDetail(BuildContext context) {
+    final isClosed = _isClosed;
+    final statusColor = _statusColor;
+    final statusText = text.boxStatusLabel(box.statusLabel);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             decoration: BoxDecoration(
-              color: AppColors.indigo.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.border),
             ),
-            child: const Icon(
-              Icons.inventory_2_outlined,
-              color: AppColors.indigo,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${box.boxNumber} · ${box.woNumber}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.text,
-                    fontWeight: FontWeight.w700,
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.textFaint.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${box.productName} · ${box.quantity} pcs · ${text.boxStatusLabel(box.statusLabel)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                  ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(_statusIcon, color: statusColor),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Box ${box.boxNumber}',
+                            style: const TextStyle(
+                              color: AppColors.text,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            box.woNumber,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _BoxStateBadge(closed: isClosed),
+                  ],
                 ),
+                const SizedBox(height: 18),
+                _DetailRow(label: 'Status box', value: statusText, valueColor: statusColor),
+                _DetailRow(label: 'Status proses', value: isClosed ? 'Closed' : 'Open'),
+                _DetailRow(label: 'WO', value: box.woNumber),
+                _DetailRow(label: 'Produk', value: box.productName),
+                _DetailRow(label: 'Jumlah', value: '${box.quantity} pcs'),
+                _DetailRow(label: 'Update terakhir', value: text.stamp(box.updatedAt)),
+                _DetailRow(label: 'Box ID', value: box.boxId),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            text.stamp(box.updatedAt),
-            style: const TextStyle(color: AppColors.textFaint, fontSize: 11),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isClosed = _isClosed;
+    final statusColor = _statusColor;
+    final statusText = text.boxStatusLabel(box.statusLabel);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openDetail(context),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: AppColors.surface.withValues(alpha: 0.8),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isClosed
+                  ? AppColors.textFaint.withValues(alpha: 0.28)
+                  : statusColor.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(_statusIcon, color: statusColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${box.boxNumber} · ${box.woNumber}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isClosed ? AppColors.textMuted : AppColors.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _BoxStateBadge(closed: isClosed, compact: true),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${box.productName} · ${box.quantity} pcs · $statusText',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    text.stamp(box.updatedAt),
+                    style: const TextStyle(color: AppColors.textFaint, fontSize: 11),
+                  ),
+                  const SizedBox(height: 6),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textFaint,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BoxStateBadge extends StatelessWidget {
+  const _BoxStateBadge({required this.closed, this.compact = false});
+
+  final bool closed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = closed ? AppColors.textMuted : AppColors.mint;
+    final label = closed ? 'CLOSED' : 'OPEN';
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 3 : 5,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: compact ? 9 : 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                color: valueColor ?? AppColors.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),

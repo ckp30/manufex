@@ -2,7 +2,7 @@ import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/core/sop/audit_log_service.dart';
 import 'package:manufex/core/sop/sop_json_store.dart';
 import 'package:manufex/features/production/data/datasources/production_box_local_service.dart';
-import 'package:manufex/features/production/domain/entities/production_box_status.dart';
+import 'package:manufex/features/production/domain/rules/production_box_rules.dart';
 import 'package:manufex/features/sales/data/sales_order_service.dart';
 import 'package:manufex/features/sales/domain/sales_order.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_invoice_local_service.dart';
@@ -156,10 +156,7 @@ class PickList {
     );
   }
 
-  PickList copyWith({
-    List<PickListLine>? lines,
-    PickListStatus? status,
-  }) {
+  PickList copyWith({List<PickListLine>? lines, PickListStatus? status}) {
     return PickList(
       id: id,
       number: number,
@@ -288,13 +285,7 @@ class WarehouseLogisticsService {
     if (box == null) {
       throw const NotFoundException('Box not found.');
     }
-    if (box.currentStatus == ProductionBoxStatus.locked) {
-      throw const CacheException('Locked QC boxes cannot be put away.');
-    }
-    if (!box.currentStatus.isReceivableByWarehouse &&
-        box.currentStatus != ProductionBoxStatus.completed) {
-      throw const CacheException('Box is not ready for putaway.');
-    }
+    ProductionBoxRules.ensureCanPutaway(box.currentStatus);
     final record = PutawayRecord(
       id: _uuid.v4(),
       boxId: boxId,
@@ -331,7 +322,9 @@ class WarehouseLogisticsService {
     final product = (so?.productName ?? productName ?? '').trim();
     final qty = so?.quantity ?? quantity ?? 0;
     if (buyer.isEmpty || product.isEmpty || qty <= 0) {
-      throw const CacheException('Pick list needs buyer, product, and quantity.');
+      throw const CacheException(
+        'Pick list needs buyer, product, and quantity.',
+      );
     }
     final pick = PickList(
       id: _uuid.v4(),
@@ -347,7 +340,10 @@ class WarehouseLogisticsService {
   }
 
   List<PickList> pickLists() {
-    return _store.readAll(SopStoreKeys.pickLists).map(PickList.fromJson).toList()
+    return _store
+        .readAll(SopStoreKeys.pickLists)
+        .map(PickList.fromJson)
+        .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
@@ -420,9 +416,7 @@ class WarehouseLogisticsService {
       }
     }
     if (remaining > 0 || selected.isEmpty) {
-      throw CacheException(
-        'Unable to allocate boxes for ${line.productName}.',
-      );
+      throw CacheException('Unable to allocate boxes for ${line.productName}.');
     }
     final now = _clock();
     final invoice = WarehouseInvoiceModel(
