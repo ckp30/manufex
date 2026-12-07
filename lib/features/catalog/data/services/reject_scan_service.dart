@@ -61,10 +61,17 @@ class RejectScanService {
 
   /// Seals the open mixed reject box and creates its reject QR payload.
   Future<RejectRepairBox> sealBox(String boxNumber) async {
-    final rows = [
-      for (final scan in _scans.getAll())
-        if (scan.boxNumber == boxNumber && !scan.isSealed) scan,
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final rows =
+        [
+          for (final scan in _scans.getAll())
+            if (scan.boxNumber == boxNumber && !scan.isSealed) scan,
+        ]..sort((a, b) {
+          final byTime = a.createdAt.compareTo(b.createdAt);
+          if (byTime != 0) return byTime;
+          final byOrder = a.workOrderId.compareTo(b.workOrderId);
+          if (byOrder != 0) return byOrder;
+          return a.id.compareTo(b.id);
+        });
     if (rows.isEmpty) {
       throw const CacheException('Box reject masih kosong.');
     }

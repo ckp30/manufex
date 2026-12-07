@@ -124,23 +124,31 @@ void main() {
     );
 
     const agent = ProductionInsightsAgent();
-    final summary = agent.respond(
+    final summary = agent.buildView(
       snapshot: snapshot,
       prompt: InsightPrompt.summary,
     );
-    final rejects = agent.respond(
+    final rejects = agent.buildView(
       snapshot: snapshot,
       prompt: InsightPrompt.rejects,
     );
-    final lagging = agent.respond(
+    final lagging = agent.buildView(
       snapshot: snapshot,
       prompt: InsightPrompt.laggingOrders,
     );
 
-    expect(summary, isNotEmpty);
-    expect(summary.toLowerCase(), contains('wo'));
-    expect(rejects.toLowerCase(), contains('reject'));
-    expect(lagging, contains('WO-1'));
+    String allText(InsightViewData view) => [
+      view.title,
+      view.summary,
+      for (final section in view.sections) ...[section.title, ...section.items],
+      for (final metric in view.metrics)
+        [metric.label, metric.value, ?metric.caption].join(' '),
+    ].join('\n');
+
+    expect(allText(summary), isNotEmpty);
+    expect(allText(summary).toLowerCase(), contains('wo'));
+    expect(allText(rejects).toLowerCase(), contains('reject'));
+    expect(allText(lagging), contains('WO-1'));
     expect(agent.snapshotPayload(snapshot)['reject_units'], 6);
   });
 }

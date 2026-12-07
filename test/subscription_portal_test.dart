@@ -27,10 +27,7 @@ void main() {
 
     final portal = PortalController(_Gateway());
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
-    expect(
-      find.textContaining('Kendali produksi, dari hitungan di lantai'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Satu kendali untuk produksi'), findsOneWidget);
     expect(find.text('Starter'), findsOneWidget);
     expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(find.text('Kirim tautan masuk'), findsNothing);
@@ -248,7 +245,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(portal.section, StudioSection.analytics);
     expect(find.text('Tracking lantai'), findsOneWidget);
-    expect(find.text('Asisten insight'), findsOneWidget);
+    expect(find.text('Asisten Insight'), findsOneWidget);
   });
 
   testWidgets('a rate limited employee email explains the quota', (
@@ -263,28 +260,32 @@ void main() {
       ..employees = [_employee('1')];
     await tester.pumpWidget(MaterialApp(home: PortalPage(portal: portal)));
     expect(find.textContaining('batas pengiriman'), findsOneWidget);
-    expect(find.textContaining('download.manufex.app/Manufex_v1.0.0(1).apk'), findsOneWidget);
-  });
-
-  testWidgets('opening a floor app route on web shows the subscription portal with blocked notice', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1400, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      const SubscriptionApp(api: null, blockedAppAccess: true),
-    );
-    await tester.pump();
-
-    expect(find.text(webFloorAppBlockedMessage), findsOneWidget);
     expect(
-      find.textContaining('Kendali produksi, dari hitungan di lantai'),
+      find.textContaining('download.manufex.app/Manufex_v1.0.0(1).apk'),
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'opening a floor app route on web shows the subscription portal with blocked notice',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const SubscriptionApp(api: null, blockedAppAccess: true),
+      );
+      await tester.pump();
+
+      expect(find.text(webFloorAppBlockedMessage), findsOneWidget);
+      expect(
+        find.textContaining('Satu kendali untuk produksi'),
+        findsOneWidget,
+      );
+    },
+  );
 }
 
 EmployeeRecord _employee(String id) {

@@ -6,8 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:manufex/core/database/hive_boxes.dart';
-import 'package:manufex/core/supabase/remote_table_api.dart';
-import 'package:manufex/core/supabase/supabase_config.dart';
 import 'package:manufex/core/database/hive_registrar.dart';
 import 'package:manufex/core/error/failures.dart';
 import 'package:manufex/core/printer/bluetooth_label_printer.dart';
@@ -24,9 +22,10 @@ import 'package:manufex/features/production/data/datasources/work_order_local_se
 import 'package:manufex/features/production/data/models/packaging_type_model.dart';
 import 'package:manufex/features/production/data/models/production_box_model.dart';
 import 'package:manufex/features/production/data/models/work_order_model.dart';
-import 'package:manufex/features/production/data/services/production_floor_seed.dart';
 import 'package:manufex/features/production/data/services/production_floor_service.dart';
+import 'package:manufex/features/production/domain/entities/production_box_status.dart';
 import 'package:manufex/features/production/domain/entities/production_session.dart';
+import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
 import 'package:manufex/features/production/presentation/bloc/production_event.dart';
 import 'package:manufex/features/production/presentation/bloc/production_state.dart';
@@ -35,12 +34,13 @@ import 'package:manufex/features/production/presentation/pages/production_page.d
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('opening work-order totals ignore a later scan snapshot', () {
+  test('work-order totals update live from a later scan snapshot', () {
     const opening = WorkOrderScanTotal(
       workOrderId: 'wo-1042',
       woNumber: 'WO-1042',
       productName: 'Aluminum Housing',
       scannedQuantity: 30,
+      targetQuantity: 100,
     );
     const view = ProductionView(
       workOrders: [],
@@ -59,13 +59,15 @@ void main() {
             woNumber: 'WO-1042',
             productName: 'Aluminum Housing',
             scannedQuantity: 31,
+            targetQuantity: 100,
           ),
         ],
       ),
     );
 
     expect(next.producedQuantity, 31);
-    expect(next.orderTotals.single.scannedQuantity, 30);
+    expect(next.orderTotals.single.scannedQuantity, 31);
+    expect(next.orderTotals.single.targetQuantity, 100);
   });
 
   testWidgets('dashboard shows batch progress and the open box', (
@@ -85,13 +87,82 @@ void main() {
       final workOrders = WorkOrderLocalService();
       final packagingTypes = PackagingTypeLocalService();
       final boxes = ProductionBoxLocalService();
-      await ProductionFloorSeed(
-        workOrders: workOrders,
-        packagingTypes: packagingTypes,
-        boxes: boxes,
-        remote: _FloorRemote(),
-        isReady: () => true,
-      ).applyIfEmpty();
+      final now = DateTime(2026, 1, 2, 8);
+
+      await packagingTypes.put(
+        PackagingTypeModel(
+          id: 'pkg-12',
+          code: 'P12',
+          name: '12 pcs',
+          maxCapacity: 12,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await packagingTypes.put(
+        PackagingTypeModel(
+          id: 'pkg-18',
+          code: 'P18',
+          name: '18 pcs',
+          maxCapacity: 18,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await packagingTypes.put(
+        PackagingTypeModel(
+          id: 'pkg-20',
+          code: 'P20',
+          name: '20 pcs',
+          maxCapacity: 20,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await workOrders.put(
+        WorkOrderModel(
+          id: 'wo-1042',
+          woNumber: 'WO-1042',
+          productName: 'Aluminum Housing',
+          barcode: 'WO-1042',
+          targetQuantity: 54,
+          packagingTypeId: 'pkg-18',
+          status: WorkOrderStatus.inProgress,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await boxes.put(
+        ProductionBoxModel(
+          id: 'box-1',
+          boxNumber: 'B-001',
+          uniqueCode: 'BOX-WO-1042-001',
+          qrData: 'BOX-WO-1042-001',
+          workOrderId: 'wo-1042',
+          packagingTypeId: 'pkg-18',
+          maxCapacity: 18,
+          contentCounter: 18,
+          currentStatus: ProductionBoxStatus.inTransit,
+          createdAt: now,
+          updatedAt: now,
+          inTransitAt: now,
+        ),
+      );
+      await boxes.put(
+        ProductionBoxModel(
+          id: 'box-2',
+          boxNumber: 'B-002',
+          uniqueCode: 'BOX-WO-1042-002',
+          qrData: 'BOX-WO-1042-002',
+          workOrderId: 'wo-1042',
+          packagingTypeId: 'pkg-18',
+          maxCapacity: 18,
+          contentCounter: 12,
+          currentStatus: ProductionBoxStatus.inProduction,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
 
       bloc = ProductionBloc(
         floor: ProductionFloorService(
@@ -137,7 +208,7 @@ void main() {
     expect(find.textContaining('Terdeteksi otomatis'), findsOneWidget);
     expect(find.text('Hitung barang jadi'), findsOneWidget);
     expect(find.text('Total per work order'), findsOneWidget);
-    expect(find.text('30 pcs'), findsOneWidget);
+    expect(find.text('30 / 54 pcs'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Total per work order')).dy,
       lessThan(tester.getTopLeft(find.text('Riwayat isi box')).dy),
@@ -212,68 +283,6 @@ void main() {
       }
     });
   });
-}
-
-class _FloorRemote implements RemoteTableApi {
-  @override
-  Future<List<Map<String, dynamic>>> fetchAll(
-    String table, {
-    DateTime? updatedAfter,
-  }) async {
-    const updatedAt = '2026-10-11T08:00:00.000Z';
-    return switch (table) {
-      SupabaseTables.packagingTypes => [
-        {
-          'id': 'pkg-carton',
-          'name': 'Carton 18',
-          'max_capacity': 18,
-          'updated_at': updatedAt,
-        },
-      ],
-      SupabaseTables.workOrders => [
-        {
-          'id': 'wo-1042',
-          'wo_code': 'WO-1042',
-          'product_name': 'Aluminum Housing',
-          'is_active': true,
-          'target_quantity': 54,
-          'barcode': '8901234567890',
-          'updated_at': updatedAt,
-        },
-      ],
-      SupabaseTables.productionBoxes => [
-        {
-          'id': 'box-1042-001',
-          'unique_code': 'wo-1042-B-001',
-          'work_order_code': 'WO-1042',
-          'packaging_name': 'Carton 18',
-          'max_capacity': 18,
-          'current_counter': 18,
-          'box_number': 1,
-          'status': 'In-Transit',
-          'updated_at': updatedAt,
-        },
-        {
-          'id': 'box-1042-002',
-          'unique_code': 'OPEN-box-1042-002',
-          'work_order_code': 'WO-1042',
-          'packaging_name': 'Carton 18',
-          'max_capacity': 18,
-          'current_counter': 12,
-          'box_number': 2,
-          'status': 'In-Transit',
-          'updated_at': '2026-10-11T08:41:00.000Z',
-        },
-      ],
-      _ => const <Map<String, dynamic>>[],
-    };
-  }
-
-  @override
-  Future<void> upsert(String table, Map<String, dynamic> row) async {}
-
-  @override
-  Future<void> deleteById(String table, String id) async {}
 }
 
 class _SilentPrinter implements BoxLabelPrinter {

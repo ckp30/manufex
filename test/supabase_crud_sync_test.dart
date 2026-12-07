@@ -120,7 +120,7 @@ void main() {
     await workOrders.put(_order());
     await packagingTypes.put(
       PackagingTypeModel(
-        id: 'pkg-1',
+        id: '22222222-2222-4222-8222-222222222221',
         code: 'CARTON-18',
         name: 'Carton 18',
         maxCapacity: 18,
@@ -153,12 +153,12 @@ void main() {
     expect(unitPushes.any((row) => row['id'] == 'pcs'), isTrue);
   });
 
-  test('pushes master data and sealed boxes, then pulls server rows', () async {
+  test('pushes master data and boxes, then pulls server rows', () async {
     final now = DateTime.utc(2026, 10, 12, 3);
     await workOrders.put(_order());
     await packagingTypes.put(
       PackagingTypeModel(
-        id: 'pkg-1',
+        id: '22222222-2222-4222-8222-222222222221',
         code: 'CARTON-18',
         name: 'Carton 18',
         maxCapacity: 18,
@@ -168,7 +168,7 @@ void main() {
     );
     await products.put(
       CatalogProductModel(
-        id: 'prd-1',
+        id: '33333333-3333-4333-8333-333333333331',
         name: 'Housing',
         barcode: '8901',
         isRegistered: true,
@@ -179,14 +179,14 @@ void main() {
     await boxes.put(_box(status: ProductionBoxStatus.inProduction));
     await boxes.put(
       _box(
-        id: 'box-sealed',
+        id: '44444444-4444-4444-8444-444444444442',
         status: ProductionBoxStatus.inTransit,
         counter: 18,
       ),
     );
     remote.rows[SupabaseTables.catalogProducts] = [
       {
-        'id': 'prd-remote',
+        'id': '33333333-3333-4333-8333-333333333332',
         'name': 'Remote board',
         'barcode': '8902',
         'is_registered': true,
@@ -201,19 +201,29 @@ void main() {
     expect(tables, contains(SupabaseTables.workOrders));
     expect(tables, contains(SupabaseTables.packagingTypes));
     expect(tables, contains(SupabaseTables.catalogProducts));
-    expect(remote.upserts.where((row) => row['id'] == 'box-open'), isEmpty);
     expect(
-      remote.upserts.singleWhere((row) => row['id'] == 'box-sealed')['status'],
+      remote.upserts.singleWhere(
+        (row) => row['id'] == '44444444-4444-4444-8444-444444444441',
+      )['status'],
+      'In-Production',
+    );
+    expect(
+      remote.upserts.singleWhere(
+        (row) => row['id'] == '44444444-4444-4444-8444-444444444442',
+      )['status'],
       'In-Transit',
     );
-    expect(products.getById('prd-remote')!.name, 'Remote board');
+    expect(
+      products.getById('33333333-3333-4333-8333-333333333332')!.name,
+      'Remote board',
+    );
   });
 
   test('merges server rows and keeps local edits', () async {
     final now = DateTime.utc(2026, 10, 12, 3);
     await products.put(
       CatalogProductModel(
-        id: 'prd-local',
+        id: '33333333-3333-4333-8333-333333333333',
         name: 'Local only',
         barcode: '1111',
         isRegistered: false,
@@ -224,7 +234,7 @@ void main() {
     await workOrders.put(_order());
     remote.rows[SupabaseTables.catalogProducts] = [
       {
-        'id': 'prd-remote',
+        'id': '33333333-3333-4333-8333-333333333332',
         'name': 'Remote board',
         'barcode': '8902',
         'is_registered': true,
@@ -234,7 +244,7 @@ void main() {
     ];
     remote.rows[SupabaseTables.workOrders] = [
       {
-        'id': 'wo-remote',
+        'id': '11111111-1111-4111-8111-111111111112',
         'wo_code': 'WO-9',
         'product_name': 'Remote housing',
         'barcode': '8902',
@@ -250,17 +260,29 @@ void main() {
 
     expect(replaced, isTrue);
     expect(remote.upserts, isEmpty);
-    expect(products.getById('prd-local')!.name, 'Local only');
-    expect(products.getById('prd-remote')!.name, 'Remote board');
-    expect(workOrders.getById('wo-1'), isNotNull);
-    expect(workOrders.getById('wo-remote')!.productName, 'Remote housing');
+    expect(
+      products.getById('33333333-3333-4333-8333-333333333333')!.name,
+      'Local only',
+    );
+    expect(
+      products.getById('33333333-3333-4333-8333-333333333332')!.name,
+      'Remote board',
+    );
+    expect(
+      workOrders.getById('11111111-1111-4111-8111-111111111111'),
+      isNotNull,
+    );
+    expect(
+      workOrders.getById('11111111-1111-4111-8111-111111111112')!.productName,
+      'Remote housing',
+    );
   });
 
   test('keeps local rows when the server cannot be read', () async {
     final now = DateTime.utc(2026, 10, 12, 3);
     await products.put(
       CatalogProductModel(
-        id: 'prd-local',
+        id: '33333333-3333-4333-8333-333333333333',
         name: 'Local only',
         barcode: '1111',
         isRegistered: false,
@@ -273,14 +295,17 @@ void main() {
     final replaced = await sync.replaceLocalWithRemote();
 
     expect(replaced, isFalse);
-    expect(products.getById('prd-local')!.name, 'Local only');
+    expect(
+      products.getById('33333333-3333-4333-8333-333333333333')!.name,
+      'Local only',
+    );
   });
 
   test('sends an offline delete after the network returns', () async {
     final now = DateTime.utc(2026, 10, 12, 3);
     remote.rows[SupabaseTables.packagingTypes] = [
       {
-        'id': 'pkg-1',
+        'id': '22222222-2222-4222-8222-222222222221',
         'name': 'Carton 18',
         'code': 'CARTON-18',
         'max_capacity': 18,
@@ -289,7 +314,10 @@ void main() {
       },
     ];
     online = false;
-    final result = await sync.deleteNow(SupabaseTables.packagingTypes, 'pkg-1');
+    final result = await sync.deleteNow(
+      SupabaseTables.packagingTypes,
+      '22222222-2222-4222-8222-222222222221',
+    );
     expect(result, RemoteWrite.unavailable);
     expect(remote.rows[SupabaseTables.packagingTypes], hasLength(1));
 
@@ -304,9 +332,12 @@ void main() {
     final merged = await sync.replaceLocalWithRemote();
 
     expect(merged, isTrue);
-    expect(boxes.getById('box-open')!.contentCounter, 0);
     expect(
-      boxes.getById('box-open')!.currentStatus,
+      boxes.getById('44444444-4444-4444-8444-444444444441')!.contentCounter,
+      0,
+    );
+    expect(
+      boxes.getById('44444444-4444-4444-8444-444444444441')!.currentStatus,
       ProductionBoxStatus.inProduction,
     );
   });
@@ -317,7 +348,7 @@ void main() {
     await workOrders.put(_order());
     await packagingTypes.put(
       PackagingTypeModel(
-        id: 'pkg-1',
+        id: '22222222-2222-4222-8222-222222222221',
         code: 'CARTON-18',
         name: 'Carton 18',
         maxCapacity: 18,
@@ -327,7 +358,7 @@ void main() {
     );
     await boxes.put(
       _box(
-        id: 'box-sealed',
+        id: '44444444-4444-4444-8444-444444444442',
         status: ProductionBoxStatus.completed,
         counter: 18,
       ).copyWith(
@@ -338,7 +369,7 @@ void main() {
     );
     remote.rows[SupabaseTables.productionBoxes] = [
       {
-        'id': 'box-sealed',
+        'id': '44444444-4444-4444-8444-444444444442',
         'unique_code': 'stale-code',
         'work_order_code': 'WO-1042',
         'packaging_name': 'Carton 18',
@@ -352,8 +383,8 @@ void main() {
 
     await sync.replaceLocalWithRemote();
 
-    final kept = boxes.getById('box-sealed')!;
-    expect(kept.uniqueCode, 'code-box-sealed');
+    final kept = boxes.getById('44444444-4444-4444-8444-444444444442')!;
+    expect(kept.uniqueCode, 'code-44444444-4444-4444-8444-444444444442');
     expect(kept.contentCounter, 18);
     expect(kept.currentStatus, ProductionBoxStatus.completed);
   });
@@ -362,7 +393,7 @@ void main() {
     await workOrders.put(_order());
     await packagingTypes.put(
       PackagingTypeModel(
-        id: 'pkg-1',
+        id: '22222222-2222-4222-8222-222222222221',
         code: 'CARTON-18',
         name: 'Carton 18',
         maxCapacity: 18,
@@ -372,14 +403,14 @@ void main() {
     );
     await boxes.put(
       _box(
-        id: 'box-sealed',
+        id: '44444444-4444-4444-8444-444444444442',
         status: ProductionBoxStatus.inTransit,
         counter: 18,
       ).copyWith(syncStatus: SyncStatus.synced),
     );
     remote.rows[SupabaseTables.productionBoxes] = [
       {
-        'id': 'box-sealed',
+        'id': '44444444-4444-4444-8444-444444444442',
         'unique_code': 'server-code',
         'work_order_code': 'WO-MISSING',
         'packaging_name': 'Missing pack',
@@ -393,7 +424,10 @@ void main() {
 
     await sync.replaceLocalWithRemote();
 
-    expect(boxes.getById('box-sealed')!.uniqueCode, 'code-box-sealed');
+    expect(
+      boxes.getById('44444444-4444-4444-8444-444444444442')!.uniqueCode,
+      'code-44444444-4444-4444-8444-444444444442',
+    );
   });
 
   test('applies a newer server box over an older local copy', () async {
@@ -402,7 +436,7 @@ void main() {
     await workOrders.put(_order());
     await packagingTypes.put(
       PackagingTypeModel(
-        id: 'pkg-1',
+        id: '22222222-2222-4222-8222-222222222221',
         code: 'CARTON-18',
         name: 'Carton 18',
         maxCapacity: 18,
@@ -412,14 +446,14 @@ void main() {
     );
     await boxes.put(
       _box(
-        id: 'box-sealed',
+        id: '44444444-4444-4444-8444-444444444442',
         status: ProductionBoxStatus.inTransit,
         counter: 10,
       ).copyWith(updatedAt: older, syncStatus: SyncStatus.synced),
     );
     remote.rows[SupabaseTables.productionBoxes] = [
       {
-        'id': 'box-sealed',
+        'id': '44444444-4444-4444-8444-444444444442',
         'unique_code': 'code-box-sealed',
         'work_order_code': 'WO-1042',
         'packaging_name': 'Carton 18',
@@ -433,7 +467,7 @@ void main() {
 
     await sync.replaceLocalWithRemote();
 
-    final stored = boxes.getById('box-sealed')!;
+    final stored = boxes.getById('44444444-4444-4444-8444-444444444442')!;
     expect(stored.currentStatus, ProductionBoxStatus.completed);
     expect(stored.contentCounter, 18);
     expect(stored.createdAt, DateTime.utc(2026, 10, 12, 3));
@@ -498,7 +532,10 @@ void main() {
     expect(itemPush['table'], SupabaseTables.inventoryItems);
     expect(itemPush['code'], 'KULIT');
     expect(itemPush['stock_units'], 12000000000);
-    expect(items.getById('22222222-2222-2222-2222-222222222222')!.name, 'Benang');
+    expect(
+      items.getById('22222222-2222-2222-2222-222222222222')!.name,
+      'Benang',
+    );
     expect(
       items.getById('22222222-2222-2222-2222-222222222222')!.categoryIndex,
       StockCategory.supplies.index,
@@ -670,7 +707,10 @@ void main() {
 
     await sync.replaceLocalWithRemote();
 
-    expect(items.getById('11111111-1111-1111-1111-111111111111')!.name, 'Kulit lokal');
+    expect(
+      items.getById('11111111-1111-1111-1111-111111111111')!.name,
+      'Kulit lokal',
+    );
     expect(
       items.getById('11111111-1111-1111-1111-111111111111')!.stockUnits,
       9000000000,
@@ -700,8 +740,8 @@ void main() {
     final at = DateTime.utc(2026, 10, 12, 4);
     remote.rows[SupabaseTables.warehouseReceipts] = [
       {
-        'id': 'in-1',
-        'production_box_id': 'box-1',
+        'id': '55555555-5555-4555-8555-555555555551',
+        'production_box_id': '44444444-4444-4444-8444-444444444443',
         'expected_quantity': 18,
         'received_quantity': 16,
         'variance_reason': 'Short',
@@ -712,7 +752,7 @@ void main() {
 
     await receiptSync.sync();
 
-    final stored = inbounds.getById('in-1')!;
+    final stored = inbounds.getById('55555555-5555-4555-8555-555555555551')!;
     expect(stored.receivedQuantity, 16);
     expect(stored.varianceReason, 'Short');
     expect(stored.syncStatus, SyncStatus.synced);
@@ -722,7 +762,7 @@ void main() {
 WorkOrderModel _order() {
   final now = DateTime.utc(2026, 10, 12, 3);
   return WorkOrderModel(
-    id: 'wo-1',
+    id: '11111111-1111-4111-8111-111111111111',
     woNumber: 'WO-1042',
     productName: 'Housing',
     barcode: '8901',
@@ -734,18 +774,18 @@ WorkOrderModel _order() {
 }
 
 ProductionBoxModel _box({
-  String id = 'box-open',
+  String id = '44444444-4444-4444-8444-444444444441',
   ProductionBoxStatus status = ProductionBoxStatus.inProduction,
   int counter = 0,
 }) {
   final now = DateTime.utc(2026, 10, 12, 3);
   return ProductionBoxModel(
     id: id,
-    boxNumber: id == 'box-open' ? 'B-001' : 'B-002',
+    boxNumber: id == '44444444-4444-4444-8444-444444444441' ? 'B-001' : 'B-002',
     uniqueCode: 'code-$id',
     qrData: 'code-$id',
-    workOrderId: 'wo-1',
-    packagingTypeId: 'pkg-1',
+    workOrderId: '11111111-1111-4111-8111-111111111111',
+    packagingTypeId: '22222222-2222-4222-8222-222222222221',
     maxCapacity: 18,
     contentCounter: counter,
     currentStatus: status,
@@ -772,12 +812,18 @@ class _MemoryRemote implements RemoteTableApi {
   }
 
   @override
-  Future<void> upsert(String table, Map<String, dynamic> row) async {
-    final saved = Map<String, dynamic>.from(row)..['table'] = table;
+  Future<Map<String, dynamic>?> upsert(
+    String table,
+    Map<String, dynamic> row,
+  ) async {
+    final stored = Map<String, dynamic>.from(row);
+    stored['updated_at'] ??= DateTime.now().toUtc().toIso8601String();
+    final saved = Map<String, dynamic>.from(stored)..['table'] = table;
     upserts.add(saved);
     final list = rows.putIfAbsent(table, () => []);
     list.removeWhere((item) => item['id'] == row['id']);
-    list.add(Map<String, dynamic>.from(row));
+    list.add(Map<String, dynamic>.from(stored));
+    return Map<String, dynamic>.from(stored);
   }
 
   @override
