@@ -173,7 +173,7 @@ Atau upload `build/web` / `build/manufex-portal-web.zip` lewat dashboard Pages â
 - Lokal: Hive (`syncStatus` pending / syncing / synced / failed).
 - Remote: Supabase Postgres dengan **tenant RLS** per `subscription_account_id`. Sync lantai hanya jalan setelah login NIK (JWT + `claim_employee_auth`); `anon` tidak lagi bisa baca/tulis tabel lantai. Setiap upsert di-stamp dengan account karyawan lewat `current_subscription_account_id()`.
 - CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure (seed per-tenant), inventory items, dan bills of materials (lines sebagai jsonb).
-- Schema: `supabase/schema.sql` + `supabase/tenant_rls.sql` + `supabase/tenant_role_rls.sql` (tulis per `employees.role`).
+- Schema & urutan apply: lihat `supabase/README.md` (runbook). File utama: `schema.sql`, `tenant_rls.sql`, `tenant_role_rls.sql`, `sync_hardening.sql`, `subscription_lifecycle.sql`, `subscription_entitlement.sql`, `server_time_sync.sql`.
 
 ## Printer label
 
@@ -223,7 +223,16 @@ lib/
     legal/
   subscription/        # portal web
 supabase/
+  README.md                      # runbook setup + urutan apply SQL
   schema.sql
+  tenant_rls.sql
+  tenant_role_rls.sql
+  sync_hardening.sql
+  subscription_lifecycle.sql
+  subscription_entitlement.sql
+  server_time_sync.sql
+  functions/send-app-link/       # edge function undangan app link
+  templates/magic_link.html
   functions/
 test/
 ```
