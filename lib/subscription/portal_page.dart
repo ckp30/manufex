@@ -30,6 +30,9 @@ class PortalPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: portal,
       builder: (context, _) {
+        if (portal.restoringSession) {
+          return const _PortalRestoreMask();
+        }
         return switch (portal.stage) {
           PortalStage.signedOut => ProductHome(
             portal: portal,
@@ -139,4 +142,87 @@ class _Workspace extends StatelessWidget {
 String _stageError(PortalStage stage, String error) {
   if (stage == PortalStage.verifyEmail) return verificationErrorText(error);
   return portalErrorText(error);
+}
+
+class _PortalRestoreMask extends StatefulWidget {
+  const _PortalRestoreMask();
+
+  @override
+  State<_PortalRestoreMask> createState() => _PortalRestoreMaskState();
+}
+
+class _PortalRestoreMaskState extends State<_PortalRestoreMask>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: MeshBackground(
+        child: Center(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final slide = (_controller.value * 2) - 1;
+              return ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (bounds) {
+                  return LinearGradient(
+                    begin: Alignment(-1.0 + slide, -0.2),
+                    end: Alignment(slide, 0.2),
+                    colors: const [
+                      Color(0xFF1D4ED8),
+                      Color(0xFF1ABC9C),
+                      Color(0xFFD7F5EE),
+                      Color(0xFF1ABC9C),
+                      Color(0xFF1D4ED8),
+                    ],
+                    stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+                  ).createShader(bounds);
+                },
+                child: child,
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  'assets/branding/box_mark.png',
+                  width: 72,
+                  height: 72,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'MANUFEX',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 6,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Memuat data…',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

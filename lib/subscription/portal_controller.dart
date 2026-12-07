@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:manufex/core/error/error_sanitizer.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
+import 'package:manufex/features/billing/domain/subscription_entitlement.dart';
 import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:manufex/subscription/auth_callback.dart';
@@ -41,10 +43,12 @@ class PortalController extends ChangeNotifier {
   StudioSection section = StudioSection.dashboard;
   BillingCycle cycle = BillingCycle.monthly;
   var busy = false;
+  var restoringSession = false;
   String? error;
   String? accountId;
   AccountRecord? account;
   String? planId;
+  SubscriptionEntitlement? entitlement;
   List<EmployeeRecord> employees = const [];
   ProductionTrackingSnapshot? productionTracking;
   var productionTrackingBusy = false;
@@ -131,8 +135,14 @@ class PortalController extends ChangeNotifier {
   }
 
   void showError(Object error) {
-    this.error = '$error';
+    this.error = sanitizeUserFacingError(error);
     busy = false;
+    notifyListeners();
+  }
+
+  void beginSessionRestore() {
+    if (restoringSession) return;
+    restoringSession = true;
     notifyListeners();
   }
 
@@ -149,53 +159,61 @@ class PortalController extends ChangeNotifier {
   }
 
   Future<void> restore({bool fromSignOut = false}) async {
-    if (_api.user == null) {
-      if (!fromSignOut && stage != PortalStage.signedOut) return;
-      stage = PortalStage.signedOut;
-      section = StudioSection.dashboard;
-      accountId = null;
-      account = null;
-      planId = null;
-      employees = const [];
-      productionTracking = null;
-      productionTrackingError = null;
-      productionTrackingBusy = false;
-      _passwordSetup = false;
-      passwordReady = false;
-      notifyListeners();
-      return;
-    }
-    if (_passwordSetup || isEmployeeAuthUser(_api.user)) {
-      _passwordSetup = true;
-      stage = PortalStage.setPassword;
-      busy = false;
-      notifyListeners();
-      return;
-    }
-    busy = true;
-    error = null;
-    notifyListeners();
     try {
-      account = await _api.ensureAccount();
-      accountId = account!.id;
-      final current = account!;
-      if (!current.emailVerified) {
-        if (_emailLinkConfirmed) {
-          await _api.markEmailVerified(current.id);
-          account = current.withEmailVerified(DateTime.now().toUtc());
-        } else {
-          stage = PortalStage.verifyEmail;
-          notifyListeners();
-          if (current.emailCodeSentAt == null) await _dispatchCode();
-          return;
-        }
+      if (_api.user == null) {
+        if (!fromSignOut && stage != PortalStage.signedOut) return;
+        stage = PortalStage.signedOut;
+        section = StudioSection.dashboard;
+        accountId = null;
+        account = null;
+        planId = null;
+        entitlement = null;
+        employees = const [];
+        productionTracking = null;
+        productionTrackingError = null;
+        productionTrackingBusy = false;
+        _passwordSetup = false;
+        passwordReady = false;
+        notifyListeners();
+        return;
       }
-      await _openWorkspace();
-    } catch (error) {
-      this.error = _failure(error);
-    } finally {
-      busy = false;
+      if (_passwordSetup || isEmployeeAuthUser(_api.user)) {
+        _passwordSetup = true;
+        stage = PortalStage.setPassword;
+        busy = false;
+        notifyListeners();
+        return;
+      }
+      busy = true;
+      error = null;
       notifyListeners();
+      try {
+        account = await _api.ensureAccount();
+        accountId = account!.id;
+        final current = account!;
+        if (!current.emailVerified) {
+          if (_emailLinkConfirmed) {
+            await _api.markEmailVerified(current.id);
+            account = current.withEmailVerified(DateTime.now().toUtc());
+          } else {
+            stage = PortalStage.verifyEmail;
+            notifyListeners();
+            if (current.emailCodeSentAt == null) await _dispatchCode();
+            return;
+          }
+        }
+        await _openWorkspace();
+      } catch (error) {
+        this.error = _failure(error);
+      } finally {
+        busy = false;
+        notifyListeners();
+      }
+    } finally {
+      if (restoringSession) {
+        restoringSession = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -362,7 +380,13 @@ class PortalController extends ChangeNotifier {
     final current = account;
     final id = accountId;
     if (current == null || id == null) return;
-    planId = await _api.activePlanId(id);
+    final fetched = await _api.fetchEntitlement(id);
+    entitlement = fetched;
+    if (fetched != null) {
+      planId = fetched.hasAccess ? fetched.planId : null;
+    } else {
+      planId = await _api.activePlanId(id);
+    }
     if (planId == null) {
       stage = PortalStage.choosePlan;
       employees = const [];
@@ -513,6 +537,7 @@ class PortalController extends ChangeNotifier {
     accountId = null;
     account = null;
     planId = null;
+    entitlement = null;
     employees = const [];
     productionTracking = null;
     productionTrackingError = null;
@@ -526,12 +551,6 @@ class PortalController extends ChangeNotifier {
   }
 
   String _failure(Object error) {
-    if (error is AuthException) return error.message;
-    final text = '$error';
-    const exception = 'Exception: ';
-    if (text.startsWith(exception)) return text.substring(exception.length);
-    const state = 'Bad state: ';
-    if (text.startsWith(state)) return text.substring(state.length);
-    return text;
+    return sanitizeUserFacingError(error);
   }
 }

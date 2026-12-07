@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:manufex/features/billing/data/subscription_entitlement_remote.dart';
 import 'package:manufex/features/billing/domain/billing_cycle.dart';
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
+import 'package:manufex/features/billing/domain/subscription_entitlement.dart';
 import 'package:manufex/features/dashboard/data/production_tracking_remote.dart';
 import 'package:manufex/features/dashboard/domain/production_tracking.dart';
 import 'package:manufex/subscription/account_profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:manufex/core/error/error_sanitizer.dart';
 
 const _accountColumns =
     'id, email, role, display_name, avatar_url, email_code_sent_at, email_verified_at, '
@@ -100,6 +103,10 @@ abstract class SubscriptionGateway {
 
   Future<String?> activePlanId(String accountId);
 
+  /// Read-only entitlement check. Returns null when unavailable so callers can
+  /// fail open with cached/previous state.
+  Future<SubscriptionEntitlement?> fetchEntitlement(String accountId);
+
   Future<void> activatePlan({
     required String accountId,
     required PricingPlan plan,
@@ -133,6 +140,8 @@ class SubscriptionApi implements SubscriptionGateway {
   SubscriptionApi(this._client);
 
   final SupabaseClient _client;
+  late final SubscriptionEntitlementRemote _entitlementRemote =
+      SubscriptionEntitlementRemote(() => _client);
 
   @override
   User? get user => _client.auth.currentUser;
@@ -281,13 +290,26 @@ class SubscriptionApi implements SubscriptionGateway {
 
   @override
   Future<String?> activePlanId(String accountId) async {
-    final row = await _client
-        .from('subscriptions')
-        .select('plan_id, status')
-        .eq('account_id', accountId)
-        .maybeSingle();
-    if (row == null || row['status'] != 'active') return null;
-    return row['plan_id'] as String;
+    final entitlement = await fetchEntitlement(accountId);
+    if (entitlement == null) {
+      final row = await _client
+          .from('subscriptions')
+          .select('plan_id, status, period_end')
+          .eq('account_id', accountId)
+          .maybeSingle();
+      if (row == null) return null;
+      final mapped = SubscriptionEntitlement.fromRow(
+        Map<String, dynamic>.from(row),
+        accountId: accountId,
+      );
+      return mapped.hasActiveSubscription ? mapped.planId : null;
+    }
+    return entitlement.hasActiveSubscription ? entitlement.planId : null;
+  }
+
+  @override
+  Future<SubscriptionEntitlement?> fetchEntitlement(String accountId) {
+    return _entitlementRemote.fetchCurrent(accountId: accountId);
   }
 
   @override
@@ -391,11 +413,11 @@ class SubscriptionApi implements SubscriptionGateway {
       if (appLinkFunctionMissing(failure)) return 'function_not_found';
       return appLinkErrorText(failure.details);
     } on AuthException catch (error, stackTrace) {
-      debugPrint('App link email failed: $error\n$stackTrace');
-      return error.message;
+      debugPrint('App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+      return sanitizeUserFacingError(error);
     } catch (error, stackTrace) {
-      debugPrint('App link email failed: $error\n$stackTrace');
-      return '$error';
+      debugPrint('App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+      return sanitizeUserFacingError(error);
     }
   }
 
@@ -413,9 +435,7 @@ class SubscriptionApi implements SubscriptionGateway {
   }
 
   @override
-  Future<ProductionTrackingSnapshot> fetchProductionTracking(
-    String accountId,
-  ) {
+  Future<ProductionTrackingSnapshot> fetchProductionTracking(String accountId) {
     return ProductionTrackingRemote(() => _client).fetch(accountId);
   }
 }
@@ -440,8 +460,18 @@ bool appLinkFunctionMissing(AppLinkFailure failure) {
 String appLinkErrorText(Object? details) {
   if (details is Map) {
     final error = details['error'] ?? details['message'] ?? details['code'];
-    if (error != null && '$error'.isNotEmpty) return '$error';
+    if (error != null && '$error'.isNotEmpty) {
+      return sanitizeUserFacingError(
+        Exception('$error'),
+        fallback: 'email_failed',
+      );
+    }
   }
-  if (details is String && details.isNotEmpty) return details;
+  if (details is String && details.isNotEmpty) {
+    return sanitizeUserFacingError(
+      Exception(details),
+      fallback: 'email_failed',
+    );
+  }
   return 'email_failed';
 }

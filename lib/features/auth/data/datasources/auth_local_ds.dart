@@ -1,4 +1,3 @@
-import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/core/storage/secure_token_store.dart';
 import 'package:manufex/core/storage/session_cache.dart';
 import 'package:manufex/features/auth/data/models/user_model.dart';

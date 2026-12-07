@@ -1,5 +1,7 @@
+import 'package:manufex/core/error/error_sanitizer.dart';
+
 const webFloorAppBlockedMessage =
-    'Akses web untuk aplikasi operasional Manufex diblokir. Aplikasi hanya dapat diakses di perangkat ponsel (Android & iOS). Halaman web ini khusus untuk portal langganan.';
+    'Aplikasi operasional Manufex hanya tersedia di ponsel Android & iOS. Halaman web ini khusus untuk portal langganan.';
 
 String portalErrorText(String error) {
   if (emailSendLimited(error)) {
@@ -26,7 +28,9 @@ String portalErrorText(String error) {
   if (error.contains('Code verifier') || error.contains('code verifier')) {
     return 'Tautan ini tidak bisa dipakai di browser ini. Kirim tautan baru, lalu buka email tersebut.';
   }
-  return error;
+  final safe = redactSensitive(error);
+  if (safe != error) return 'Terjadi kesalahan. Coba lagi.';
+  return safe;
 }
 
 String signInErrorText(String error) {
@@ -37,7 +41,9 @@ String signInErrorText(String error) {
   if (text.contains('not enabled') || text.contains('unsupported provider')) {
     return 'Masuk dengan Google belum diaktifkan pada proyek Supabase.';
   }
-  return error;
+  final safe = redactSensitive(error);
+  if (safe != error) return 'Terjadi kesalahan. Coba lagi.';
+  return safe;
 }
 
 String verificationErrorText(String error) {

@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:manufex/app/di/injection.dart';
+import 'package:manufex/core/supabase/floor_sync_coordinator.dart';
 import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/domain/usecases/login.dart';
 import 'package:manufex/features/auth/domain/usecases/logout.dart';
@@ -57,6 +62,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(const AuthLoading());
+    // Sync pending local data before sign-out clears the cloud session.
+    if (sl.isRegistered<FloorSyncCoordinator>()) {
+      try {
+        await sl<FloorSyncCoordinator>().syncNow().timeout(
+          const Duration(seconds: 15),
+        );
+      } catch (error, stackTrace) {
+        debugPrint('Pre-logout sync failed: $error\n$stackTrace');
+      }
+    }
     final result = await _logout();
     result.fold(
       (failure) => emit(AuthFailureState(failure.message)),

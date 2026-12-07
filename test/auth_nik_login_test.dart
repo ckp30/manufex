@@ -184,10 +184,10 @@ class _OfflineRemote implements AuthRemoteDataSource {
 }
 
 class _FakeRemote implements AuthRemoteDataSource {
-  _FakeRemote(this.user, {this.cloudSession = true});
+  _FakeRemote(this.user);
 
   final UserModel user;
-  bool cloudSession;
+  bool cloudSession = true;
 
   @override
   bool get isReady => true;

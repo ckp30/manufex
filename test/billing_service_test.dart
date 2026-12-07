@@ -11,7 +11,6 @@ import 'package:manufex/features/billing/domain/billing_quote.dart';
 import 'package:manufex/features/billing/domain/billing_service.dart';
 import 'package:manufex/features/billing/domain/plan_subscription.dart';
 import 'package:manufex/features/billing/domain/standard_plans.dart';
-import 'package:manufex/features/billing/presentation/billing_copy.dart';
 import 'package:manufex/features/billing/presentation/pages/pricing_page.dart';
 
 void main() {
