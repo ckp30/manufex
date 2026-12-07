@@ -247,10 +247,10 @@ class _Hero extends StatelessWidget {
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Kicker('Aplikasi untuk pabrik'),
+        const _Kicker('Aplikasi operasional pabrik'),
         const SizedBox(height: 14),
         Text(
-          'Kendali produksi, dari hitungan di lantai sampai penerimaan gudang.',
+          'Satu kendali untuk produksi, dari lantai pabrik hingga gudang.',
           style: TextStyle(
             color: AppColors.text,
             fontSize: wide ? 40 : 32,
@@ -261,7 +261,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const Text(
-          'Manufex dipakai operator, kendali mutu, gudang, inventory, dan admin. Barcode yang terdaftar menambah isi box. Box penuh disegel, label QR dicetak ke printer thermal, lalu gudang mencatat penerimaan.',
+          'Manufex membantu tim operator, QC, gudang, inventori, dan admin bekerja dalam satu alur. Setiap barcode terdaftar menambah isi box. Saat box penuh, box disegel, label QR dicetak ke printer thermal, lalu gudang mencatat penerimaannya.',
           style: TextStyle(
             color: AppColors.textMuted,
             fontSize: 16,
@@ -270,7 +270,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Hitungan tetap berjalan di perangkat karyawan. Akun pabrik menyelaraskan data saat tersambung. Aplikasi operasional hanya dapat diakses di perangkat ponsel, sedangkan akses web dikhususkan untuk portal langganan.',
+          'Pencatatan tetap berjalan di perangkat karyawan, lalu data pabrik tersinkron otomatis saat terhubung. Aplikasi operasional tersedia di ponsel Android & iOS, sementara halaman web ini khusus untuk portal langganan.',
           style: TextStyle(
             color: AppColors.textFaint,
             fontSize: 14,
@@ -296,7 +296,7 @@ class _Hero extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       onPressed: onAccess,
-      child: const Text('Masuk untuk berlangganan'),
+      child: const Text('Masuk & kelola langganan'),
     );
     final actions = wide
         ? Wrap(spacing: 12, runSpacing: 12, children: [lihatPaket, masuk])
@@ -548,10 +548,10 @@ class _Outcomes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
-      ('Hitung per unit', 'Barcode terdaftar menambah satu isi box.'),
-      ('Segel dan label', 'Box penuh membawa QR dan dicetak thermal.'),
-      ('Mutu', 'Selesai, tolakan, dan laporan produk tercatat.'),
-      ('Gudang', 'Penerimaan mencatat jumlah dan alasan selisih.'),
+      ('Hitung per unit', 'Setiap barcode terdaftar menambah satu isi box.'),
+      ('Segel dan label', 'Box penuh disegel, diberi QR, dan siap dicetak thermal.'),
+      ('Mutu', 'Hasil produksi, tolakan, dan laporan kualitas tercatat rapi.'),
+      ('Gudang', 'Penerimaan tercatat lengkap, termasuk alasan jika ada selisih.'),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -620,25 +620,25 @@ class _Modules extends StatelessWidget {
     _Module(
       Icons.qr_code_scanner_rounded,
       'Produksi',
-      'Work order, kemasan, target, dan isi box terbuka ada di satu layar lantai.',
+      'Pantau work order, target, kemasan, dan box aktif dalam satu layar.',
       AppColors.mint,
     ),
     _Module(
       Icons.fact_check_rounded,
       'Kendali mutu',
-      'Tim mutu membaca hasil selesai, mencatat tolakan, dan membuka laporan produk.',
+      'Periksa hasil produksi, catat tolakan, dan akses laporan kualitas dengan mudah.',
       AppColors.indigo,
     ),
     _Module(
       Icons.warehouse_rounded,
       'Gudang',
-      'Penerimaan, stok, dan pengiriman mengikuti box yang sudah meninggalkan lantai.',
+      'Kelola penerimaan, stok, dan pengiriman berdasarkan box dari lantai produksi.',
       AppColors.amber,
     ),
     _Module(
       Icons.admin_panel_settings_rounded,
       'Admin pabrik',
-      'Katalog menentukan barcode yang boleh dihitung. Karyawan didaftarkan sesuai paket.',
+      'Atur katalog barcode yang valid dan kelola karyawan sesuai paket langganan.',
       AppColors.mint,
     ),
   ];
@@ -665,7 +665,7 @@ class _Modules extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Setiap peran membuka layarnya sendiri, dengan bahasa visual yang sama seperti di ponsel.',
+              'Setiap peran punya tampilan sendiri, dengan pengalaman yang konsisten seperti di aplikasi ponsel.',
               style: TextStyle(color: AppColors.textMuted, height: 1.45),
             ),
             const SizedBox(height: 24),
@@ -756,22 +756,22 @@ class _Flow extends StatelessWidget {
     (
       '01',
       'Tentukan pekerjaan',
-      'Work order dan kemasan dipilih sebelum hitungan dimulai.',
+      'Pilih work order dan kemasan sebelum proses hitung dimulai.',
     ),
     (
       '02',
       'Hitung di lantai',
-      'Satu barcode terdaftar menambah satu unit pada box yang terbuka.',
+      'Setiap barcode terdaftar menambah satu unit ke box yang sedang aktif.',
     ),
     (
       '03',
       'Segel dan cetak',
-      'Box penuh disegel, membawa kode QR, lalu label dikirim ke printer thermal.',
+      'Box penuh disegel, diberi kode QR, lalu label dicetak ke printer thermal.',
     ),
     (
       '04',
       'Terima di gudang',
-      'Penerimaan mencatat jumlah. Selisih hanya disimpan bersama alasannya.',
+      'Gudang mencatat jumlah penerimaan. Jika ada selisih, alasannya wajib dicatat.',
     ),
   ];
 
@@ -783,7 +783,7 @@ class _Flow extends StatelessWidget {
         const _Kicker('Alur operasi'),
         const SizedBox(height: 12),
         const Text(
-          'Dari scan pertama sampai box diterima.',
+          'Dari scan pertama hingga box diterima.',
           style: TextStyle(
             color: AppColors.text,
             fontSize: 32,
@@ -870,10 +870,10 @@ class _Pricing extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Kicker('Penawaran'),
+        const _Kicker('Paket langganan'),
         const SizedBox(height: 12),
         const Text(
-          'Paket yang mengikuti skala pabrik.',
+          'Pilih paket sesuai skala pabrik Anda.',
           style: TextStyle(
             color: AppColors.text,
             fontSize: 32,
@@ -883,7 +883,7 @@ class _Pricing extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Pilih kuota setelah alur kerjanya sesuai. Harga dalam rupiah. Paket diaktifkan setelah Anda masuk.',
+          'Sesuaikan kuota dengan kebutuhan tim. Harga ditampilkan dalam Rupiah dan paket dapat diaktifkan setelah Anda masuk.',
           style: TextStyle(color: AppColors.textMuted, height: 1.45),
         ),
         const SizedBox(height: 24),
@@ -938,7 +938,7 @@ class _Access extends StatelessWidget {
             const _Kicker('Langkah berikutnya'),
             const SizedBox(height: 12),
             const Text(
-              'Masuk, lalu aktifkan paket.',
+              'Masuk dan aktifkan paket Anda.',
               style: TextStyle(
                 color: AppColors.text,
                 fontSize: 28,
@@ -948,7 +948,7 @@ class _Access extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Masuk dengan Google. Kode verifikasi dikirim ke email itu, lalu lengkapi data perusahaan dan pembayaran.',
+              'Masuk dengan Google. Kami akan mengirim kode verifikasi ke email Anda, lalu Anda dapat melanjutkan pengisian data perusahaan dan pembayaran.',
               style: TextStyle(color: AppColors.textMuted, height: 1.45),
             ),
             const SizedBox(height: 20),
@@ -981,7 +981,7 @@ class _Access extends StatelessWidget {
             const Center(child: CircularProgressIndicator())
           else if (portal.error == null)
             const Text(
-              'Sesi sudah aktif, tetapi akun langganan belum siap. Muat ulang halaman.',
+              'Sesi Anda sudah aktif, tetapi akun langganan belum siap. Silakan muat ulang halaman.',
               style: TextStyle(color: AppColors.textMuted),
             ),
         ],
@@ -999,7 +999,7 @@ class _Access extends StatelessWidget {
         ],
         if (intent != null) ...[
           Text(
-            'Paket $intent dipilih. Masuk dengan Google, lalu aktifkan paket itu.',
+            'Anda memilih paket $intent. Masuk dengan Google untuk melanjutkan aktivasi.',
             style: const TextStyle(color: AppColors.mint, height: 1.4),
           ),
           const SizedBox(height: 12),

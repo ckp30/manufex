@@ -90,10 +90,16 @@ class _SubscriptionAppState extends State<SubscriptionApp> {
     _portal = portal;
     final callbackError = widget.callbackError;
     if (callbackError != null) portal.showError(callbackError);
+    final hasSession = Supabase.instance.client.auth.currentSession != null;
     if (widget.passwordSetup) {
       portal.beginPasswordSetup();
-    } else if (widget.emailLinkConfirmed) {
-      portal.acceptEmailLink();
+    } else {
+      if (widget.emailLinkConfirmed) {
+        portal.acceptEmailLink();
+      }
+      if (hasSession) {
+        portal.beginSessionRestore();
+      }
     }
     _auth = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {

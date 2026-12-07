@@ -37,9 +37,7 @@ class StudioShell extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (wide)
-                    _StudioSidebar(portal: portal, compact: false)
-                  else
-                    _StudioSidebar(portal: portal, compact: true),
+                    _StudioSidebar(portal: portal, compact: false),
                   Expanded(
                     child: Column(
                       children: [

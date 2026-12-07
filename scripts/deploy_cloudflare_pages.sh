@@ -19,13 +19,13 @@ if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
   exit 1
 fi
 
-flutter build web --release --dart-define-from-file=supabase.env.json
+flutter build web --release --dart-define-from-file=supabase.env.json  --pwa-strategy=none --dart-define-from-file=gemini.env.json --no-wasm-dry-run
 
 if [[ ! -f build/web/_redirects ]]; then
   echo "/*    /index.html   200" > build/web/_redirects
 fi
 
-npx --yes wrangler@4 pages deploy build/web \
+ env -u CLOUDFLARE_API_TOKEN -u CF_API_TOKEN npx --yes wrangler@4 pages deploy build/web \
   --project-name="$PROJECT_NAME" \
   --branch="$BRANCH" \
   --commit-dirty=true

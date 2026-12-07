@@ -5,7 +5,7 @@
     "display": "browser",
     "background_color": "#070910",
     "theme_color": "#070910",
-    "description": "Portal langganan Manufex. Aplikasi operasional hanya tersedia di perangkat ponsel.",
+    "description": "Rapikan produksi pabrik dari scan barcode sampai gudang. Manufex bantu tim catat output, QC, dan stok langsung dari ponsel. Coba sekarang.",
     "orientation": "any",
     "prefer_related_applications": true,
     "icons": [
