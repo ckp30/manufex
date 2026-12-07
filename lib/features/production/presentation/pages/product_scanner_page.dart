@@ -9,7 +9,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/features/production/domain/entities/work_order.dart';
-import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/production/domain/production_messages.dart';
 import 'package:manufex/features/production/presentation/widgets/scan_reticle.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';

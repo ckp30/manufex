@@ -70,7 +70,31 @@ class ProductionBoxLocalService extends HiveLocalService<ProductionBoxModel> {
     return _update(id, (item, now) {
       return item.copyWith(
         currentStatus: ProductionBoxStatus.inTransit,
-        inTransitAt: now,
+        inTransitAt: item.inTransitAt ?? now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+        clearLastSyncedAt: true,
+      );
+    }, at: at);
+  }
+
+  Future<ProductionBoxModel> markQcPassed(String id, {DateTime? at}) {
+    return _update(id, (item, now) {
+      return item.copyWith(
+        currentStatus: ProductionBoxStatus.qcPassed,
+        inTransitAt: item.inTransitAt ?? now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+        clearLastSyncedAt: true,
+      );
+    }, at: at);
+  }
+
+  Future<ProductionBoxModel> markLocked(String id, {DateTime? at}) {
+    return _update(id, (item, now) {
+      return item.copyWith(
+        currentStatus: ProductionBoxStatus.locked,
+        inTransitAt: item.inTransitAt ?? now,
         updatedAt: now,
         syncStatus: SyncStatus.pending,
         clearLastSyncedAt: true,
@@ -82,7 +106,7 @@ class ProductionBoxLocalService extends HiveLocalService<ProductionBoxModel> {
     return _update(id, (item, now) {
       return item.copyWith(
         currentStatus: ProductionBoxStatus.completed,
-        completedAt: now,
+        completedAt: item.completedAt ?? now,
         updatedAt: now,
         syncStatus: SyncStatus.pending,
         clearLastSyncedAt: true,
@@ -90,10 +114,18 @@ class ProductionBoxLocalService extends HiveLocalService<ProductionBoxModel> {
     }, at: at);
   }
 
-  Future<void> markSynced(String id, {required DateTime syncedAt}) {
+  Future<void> markSynced(
+    String id, {
+    required DateTime syncedAt,
+    DateTime? serverUpdatedAt,
+  }) {
     final current = getByIdOrThrow(id);
     return super.put(
-      current.copyWith(syncStatus: SyncStatus.synced, lastSyncedAt: syncedAt),
+      current.copyWith(
+        syncStatus: SyncStatus.synced,
+        lastSyncedAt: syncedAt,
+        updatedAt: serverUpdatedAt ?? current.updatedAt,
+      ),
     );
   }
 

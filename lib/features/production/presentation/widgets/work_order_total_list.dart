@@ -3,10 +3,7 @@ import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/features/production/domain/entities/production_session.dart';
 
-/// Scanned totals grouped by work order.
-///
-/// The rows come from the floor's opening snapshot, so a later scan does not
-/// change this list.
+/// Scanned totals grouped by work order, updated live from the latest snapshot.
 class WorkOrderTotalList extends StatelessWidget {
   const WorkOrderTotalList({required this.totals, super.key});
 
@@ -63,6 +60,9 @@ class _TotalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = total.productName.trim();
+    final target = total.targetQuantity;
+    final scanned = total.scannedQuantity;
+    final progressLabel = target > 0 ? '$scanned / $target pcs' : '$scanned pcs';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -93,11 +93,24 @@ class _TotalRow extends StatelessWidget {
                     fontSize: 12,
                   ),
                 ),
+                if (target > 0) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: total.progress,
+                      minHeight: 6,
+                      backgroundColor: Colors.white10,
+                      valueColor: const AlwaysStoppedAnimation(AppColors.mint),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
+          const SizedBox(width: 12),
           Text(
-            '${total.scannedQuantity} pcs',
+            progressLabel,
             style: const TextStyle(
               color: AppColors.text,
               fontWeight: FontWeight.w800,

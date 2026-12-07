@@ -39,12 +39,19 @@ class WorkOrderScanTotal extends Equatable {
     required this.woNumber,
     required this.productName,
     required this.scannedQuantity,
+    this.targetQuantity = 0,
   });
 
   final String workOrderId;
   final String woNumber;
   final String productName;
   final int scannedQuantity;
+  final int targetQuantity;
+
+  double get progress {
+    if (targetQuantity <= 0) return 0;
+    return (scannedQuantity / targetQuantity).clamp(0.0, 1.0);
+  }
 
   @override
   List<Object?> get props => [
@@ -52,6 +59,7 @@ class WorkOrderScanTotal extends Equatable {
     woNumber,
     productName,
     scannedQuantity,
+    targetQuantity,
   ];
 }
 

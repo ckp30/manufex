@@ -5,6 +5,7 @@ import 'package:manufex/core/sync/sync_status.dart';
 import 'package:manufex/features/production/data/datasources/work_order_local_service.dart';
 import 'package:manufex/features/production/data/models/work_order_model.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
+import 'package:manufex/features/production/domain/rules/work_order_rules.dart';
 import 'package:uuid/uuid.dart';
 
 class MaterialIssueEvent {
@@ -136,11 +137,10 @@ class FloorEventsService {
 
   Future<WorkOrderModel> startWorkOrder(String workOrderId) async {
     final current = _require(workOrderId);
-    if (!current.status.canStart) {
-      throw CacheException(
-        'Work order ${current.woNumber} is not released for start.',
-      );
-    }
+    WorkOrderRules.ensureCanStart(
+      woNumber: current.woNumber,
+      status: current.status,
+    );
     final updated = current.copyWith(
       status: WorkOrderStatus.inProgress,
       updatedAt: _clock(),
@@ -164,13 +164,12 @@ class FloorEventsService {
   }) async {
     final current = _require(workOrderId);
     if (current.status == WorkOrderStatus.closed) return current;
-    if (producedQuantity < current.targetQuantity) {
-      throw CacheException(
-        'WO ${current.woNumber} belum memenuhi target '
-        '($producedQuantity/${current.targetQuantity}). '
-        'Complete hanya diizinkan setelah target tercapai.',
-      );
-    }
+    WorkOrderRules.ensureCanComplete(
+      woNumber: current.woNumber,
+      status: current.status,
+      producedQuantity: producedQuantity,
+      targetQuantity: current.targetQuantity,
+    );
     final updated = current.copyWith(
       status: WorkOrderStatus.closed,
       updatedAt: _clock(),
@@ -290,13 +289,13 @@ class FloorEventsService {
     return rows;
   }
 
-  int totalScrap({String? workOrderId}) => scrapEvents(
-    workOrderId: workOrderId,
-  ).fold<int>(0, (sum, row) => sum + row.quantity);
+  int totalScrap({String? workOrderId}) =>
+      scrapEvents(workOrderId: workOrderId)
+          .fold<int>(0, (sum, row) => sum + row.quantity);
 
-  int totalDowntimeMinutes({String? workOrderId}) => downtimeEvents(
-    workOrderId: workOrderId,
-  ).fold<int>(0, (sum, row) => sum + row.minutes);
+  int totalDowntimeMinutes({String? workOrderId}) =>
+      downtimeEvents(workOrderId: workOrderId)
+          .fold<int>(0, (sum, row) => sum + row.minutes);
 
   /// Availability proxy for OEE: planned minutes minus downtime / planned.
   double availabilityProxy({required int plannedMinutes}) {

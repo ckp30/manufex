@@ -222,12 +222,15 @@ class MemoryRemote implements RemoteTableApi {
   }
 
   @override
-  Future<void> upsert(String table, Map<String, dynamic> row) async {
+  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row) async {
     if (failUpserts) throw Exception('offline');
-    upserts.add(Map<String, dynamic>.from(row));
+    final stored = Map<String, dynamic>.from(row);
+    stored['updated_at'] ??= DateTime.now().toUtc().toIso8601String();
+    upserts.add(Map<String, dynamic>.from(stored));
     final list = rows.putIfAbsent(table, () => []);
     list.removeWhere((item) => item['id'] == row['id']);
-    list.add(Map<String, dynamic>.from(row));
+    list.add(Map<String, dynamic>.from(stored));
+    return Map<String, dynamic>.from(stored);
   }
 
   @override

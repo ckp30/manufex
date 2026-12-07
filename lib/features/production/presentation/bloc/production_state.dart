@@ -4,7 +4,6 @@ import 'package:manufex/features/production/domain/production_codes.dart';
 import 'package:manufex/features/production/domain/entities/production_box.dart';
 import 'package:manufex/features/production/domain/entities/production_session.dart';
 import 'package:manufex/features/production/domain/entities/work_order.dart';
-import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 
 class ProductionView extends Equatable {
   const ProductionView({
@@ -110,11 +109,7 @@ class ProductionView extends Equatable {
       snapshot,
       printerConnected: printerConnected,
       printerName: printerName,
-    ).copyWith(
-      orderTotals: orderTotals,
-      bannerToken: bannerToken,
-      clearBanner: true,
-    );
+    ).copyWith(bannerToken: bannerToken, clearBanner: true);
   }
 
   ProductionView withBanner(String message) {

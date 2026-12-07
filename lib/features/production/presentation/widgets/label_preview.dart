@@ -74,6 +74,7 @@ class LabelPreview extends StatelessWidget {
                   data: label.qrData,
                   version: QrVersions.auto,
                   size: 112,
+                  padding: EdgeInsets.zero,
                   backgroundColor: Colors.white,
                   eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.square,
@@ -87,7 +88,7 @@ class LabelPreview extends StatelessWidget {
               ),
             ],
             if (template.showPayload) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               Text(
                 label.qrData,
                 textAlign: TextAlign.center,

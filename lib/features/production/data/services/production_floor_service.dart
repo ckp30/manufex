@@ -18,6 +18,7 @@ import 'package:manufex/features/production/domain/entities/work_order.dart';
 import 'package:manufex/features/production/domain/entities/work_order_status.dart';
 import 'package:manufex/features/production/domain/mix_box.dart';
 import 'package:manufex/features/production/domain/production_codes.dart';
+import 'package:manufex/features/production/domain/rules/work_order_rules.dart';
 import 'package:uuid/uuid.dart';
 
 class ProductionFloorService {
@@ -490,11 +491,12 @@ class ProductionFloorService {
     final current = _workOrders.getById(workOrderId);
     if (current == null) return;
     final produced = _produced(workOrderId);
-    if (produced >= current.targetQuantity) {
-      await _setStatus(workOrderId, WorkOrderStatus.closed);
-    } else if (produced > 0 && current.status.canStart) {
-      await _setStatus(workOrderId, WorkOrderStatus.inProgress);
-    }
+    final next = WorkOrderRules.progressStatus(
+      current: current.status,
+      producedQuantity: produced,
+      targetQuantity: current.targetQuantity,
+    );
+    if (next != null) await _setStatus(workOrderId, next);
   }
 
   /// Explicit Start WO for released (or legacy open) work orders.
@@ -503,11 +505,10 @@ class ProductionFloorService {
     if (current == null) {
       throw const NotFoundException('Work order not found.');
     }
-    if (!current.status.canStart) {
-      throw CacheException(
-        'Work order ${current.woNumber} cannot be started from ${current.status.storageValue}.',
-      );
-    }
+    WorkOrderRules.ensureCanStart(
+      woNumber: current.woNumber,
+      status: current.status,
+    );
     await _setStatus(workOrderId, WorkOrderStatus.inProgress);
     _scheduleSync();
     return load(workOrderId: workOrderId);
@@ -522,13 +523,12 @@ class ProductionFloorService {
       return load(workOrderId: workOrderId);
     }
     final produced = _produced(workOrderId);
-    if (produced < current.targetQuantity) {
-      throw CacheException(
-        'WO ${current.woNumber} belum memenuhi target '
-        '($produced/${current.targetQuantity}). '
-        'Complete hanya diizinkan setelah target tercapai.',
-      );
-    }
+    WorkOrderRules.ensureCanComplete(
+      woNumber: current.woNumber,
+      status: current.status,
+      producedQuantity: produced,
+      targetQuantity: current.targetQuantity,
+    );
     await _setStatus(workOrderId, WorkOrderStatus.closed);
     _scheduleSync();
     return load(workOrderId: workOrderId);
@@ -669,6 +669,7 @@ class ProductionFloorService {
             woNumber: order.woNumber,
             productName: order.productName,
             scannedQuantity: _produced(order.id),
+            targetQuantity: order.targetQuantity,
           ),
       ],
       producedQuantity: workOrder == null ? 0 : _produced(workOrder.id),
