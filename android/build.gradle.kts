@@ -1,9 +1,4 @@
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
+// Repositories are managed in settings.gradle.kts via dependencyResolutionManagement.
 
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
@@ -22,9 +17,9 @@ subprojects {
 subprojects {
     val subproject = this
     pluginManager.withPlugin("com.android.library") {
-        val androidExt = extensions.getByType(com.android.build.gradle.LibraryExtension::class.java)
+        val androidExt = extensions.getByType(com.android.build.api.dsl.LibraryExtension::class.java)
         if (androidExt.namespace.isNullOrEmpty()) {
-            val manifest = androidExt.sourceSets.getByName("main").manifest.srcFile
+            val manifest = subproject.file("src/main/AndroidManifest.xml")
             val packageName = if (manifest.exists()) {
                 Regex("""package\s*=\s*"([^"]+)"""")
                     .find(manifest.readText())

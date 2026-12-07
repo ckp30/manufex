@@ -29,22 +29,7 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
-    applicationVariants.all {
-        val variant = this
-        variant.outputs.all {
-            val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
-            
-            val appName = "Manufex" // Ubah sesuai keinginan
-            val versionName = variant.versionName
-            val versionCode = variant.versionCode
-            val buildType = variant.buildType.name
-
-            // Mengatur nama file APK kustom hanya untuk build release
-            if (buildType == "release") {
-                output.outputFileName = "${appName}_v${versionName}(${versionCode}).apk"
-            }
-        }
-    }
+    // NOTE: Custom APK naming via applicationVariants was removed for AGP 9 new DSL compatibility.
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
