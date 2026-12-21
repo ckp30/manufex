@@ -271,7 +271,9 @@ class SupabaseCrudSync {
         return true;
       } catch (error, stackTrace) {
         final message = summarizeSyncError(error, entity: _scope);
-        debugPrint('Supabase CRUD sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+        debugPrint(
+          'Supabase CRUD sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace',
+        );
         _health?.reportIssue(SyncIssue(scope: _scope, message: message));
         _scheduleRetry();
         return false;
@@ -309,8 +311,8 @@ class SupabaseCrudSync {
   bool _isImmutableSystemUnitError(Object error) {
     final text = '$error'.toLowerCase();
     if (error is PostgrestException) {
-      final body =
-          '${error.code} ${error.message} ${error.details}'.toLowerCase();
+      final body = '${error.code} ${error.message} ${error.details}'
+          .toLowerCase();
       return body.contains('unit_system') || body.contains('p0001');
     }
     return text.contains('unit_system') || text.contains('p0001');
@@ -336,7 +338,8 @@ class SupabaseCrudSync {
       await action();
     } catch (error, stackTrace) {
       _hadRunError = true;
-      final message = 'Supabase $label gagal. ${summarizeSyncError(error, entity: label)}';
+      final message =
+          'Supabase $label gagal. ${summarizeSyncError(error, entity: label)}';
       debugPrint('$message\n$stackTrace');
       _health?.reportIssue(SyncIssue(scope: _scope, message: message));
     }
@@ -393,7 +396,9 @@ class SupabaseCrudSync {
                 'Penghapusan tertunda gagal dikirim ($table/$id). ${summarizeSyncError(error, entity: table)}',
           ),
         );
-        debugPrint('Supabase delete retry failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+        debugPrint(
+          'Supabase delete retry failed: ${sanitizeErrorForLog(error)}\n$stackTrace',
+        );
       }
     }
     _pendingDeletes
@@ -432,9 +437,7 @@ class SupabaseCrudSync {
         );
         final serverUpdatedAt = _serverUpdatedAt(remoteRow);
         if (serverUpdatedAt != null && serverUpdatedAt != type.updatedAt) {
-          await _packagingTypes.put(
-            type.copyWith(updatedAt: serverUpdatedAt),
-          );
+          await _packagingTypes.put(type.copyWith(updatedAt: serverUpdatedAt));
         }
       } catch (error, stackTrace) {
         ok = false;
@@ -514,7 +517,9 @@ class SupabaseCrudSync {
             );
           } else if (error.code == '23514' &&
               '$error'.contains('work_orders_status_check')) {
-            await _workOrders.put(order.copyWith(syncStatus: SyncStatus.failed));
+            await _workOrders.put(
+              order.copyWith(syncStatus: SyncStatus.failed),
+            );
             _health?.reportIssue(
               SyncIssue(
                 scope: _scope,
@@ -620,6 +625,9 @@ class SupabaseCrudSync {
   Future<bool> _pushBoxes() async {
     var ok = true;
     for (final box in _boxes.getAll()) {
+      if (box.syncStatus == SyncStatus.synced) {
+        continue;
+      }
       if (!_isUuid(box.id)) {
         _health?.reportIssue(
           SyncIssue(
@@ -897,12 +905,13 @@ class SupabaseCrudSync {
           await items.put(item.copyWith(updatedAt: serverUpdatedAt));
         }
       } catch (error, stackTrace) {
-        final isCodeConflict = error is PostgrestException &&
+        final isCodeConflict =
+            error is PostgrestException &&
             error.code == '23505' &&
-            '${error.message} ${error.details}'
-                .contains('inventory_items_account_code_upper_idx');
-        if (isCodeConflict &&
-            await _reconcileInventoryItemCodeConflict(item)) {
+            '${error.message} ${error.details}'.contains(
+              'inventory_items_account_code_upper_idx',
+            );
+        if (isCodeConflict && await _reconcileInventoryItemCodeConflict(item)) {
           _health?.reportIssue(
             SyncIssue(
               scope: _scope,
@@ -1026,9 +1035,7 @@ class SupabaseCrudSync {
       await items.put(merged);
       return true;
     } catch (e, st) {
-      debugPrint(
-        'Supabase inventory code-conflict reconcile failed: $e\n$st',
-      );
+      debugPrint('Supabase inventory code-conflict reconcile failed: $e\n$st');
       return false;
     }
   }
@@ -1092,7 +1099,8 @@ class SupabaseCrudSync {
           await boms.put(bom.copyWith(updatedAt: serverUpdatedAt));
         }
       } catch (error, stackTrace) {
-        final isMissingParentFk = error is PostgrestException &&
+        final isMissingParentFk =
+            error is PostgrestException &&
             error.code == '23503' &&
             '${error.message} ${error.details}'.contains(
               'bills_of_materials_parent_item_tenant_fkey',
@@ -1107,9 +1115,7 @@ class SupabaseCrudSync {
                   'BOM ${bom.code} dilewati: item induk belum ada di server. ${summarizeSyncError(error, entity: 'bills_of_materials')}',
             ),
           );
-          debugPrint(
-            'Supabase bom push skipped (missing parent item): $error',
-          );
+          debugPrint('Supabase bom push skipped (missing parent item): $error');
           continue;
         }
         ok = false;
@@ -1438,6 +1444,8 @@ class SupabaseCrudSync {
         ProductionBoxStatus.qcPassed => current?.inTransitAt ?? updatedAt,
         ProductionBoxStatus.locked => current?.inTransitAt,
         ProductionBoxStatus.completed => current?.inTransitAt,
+        ProductionBoxStatus.observation => current?.inTransitAt ?? updatedAt,
+        ProductionBoxStatus.dispositioned => current?.inTransitAt,
       },
       completedAt: status == ProductionBoxStatus.completed
           ? current?.completedAt ?? updatedAt
@@ -1445,6 +1453,7 @@ class SupabaseCrudSync {
       syncStatus: SyncStatus.synced,
       lastSyncedAt: updatedAt,
       mixLines: current?.mixLines,
+      isRepack: row['is_repack'] as bool? ?? current?.isRepack ?? false,
     );
   }
 

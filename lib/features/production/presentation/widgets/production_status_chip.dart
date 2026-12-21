@@ -27,6 +27,14 @@ class ProductionStatusChip extends StatelessWidget {
         text.indonesian ? 'Lolos QC' : 'QC passed',
         AppColors.mint,
       ),
+      ProductionBoxStatus.observation => (
+        text.indonesian ? 'Observasi QC' : 'QC observation',
+        AppColors.amber,
+      ),
+      ProductionBoxStatus.dispositioned => (
+        text.indonesian ? 'Selesai disposisi' : 'Dispositioned',
+        AppColors.textMuted,
+      ),
     };
     return _ToneChip(label: label, color: color);
   }

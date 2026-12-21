@@ -116,7 +116,12 @@ void main() {
   });
 
   test('raises textile scrap and keeps a food micro ingredient exact', () {
-    final fabric = material(id: 'fabric', code: 'FAB', kind: ItemKind.raw, uomId: 'm');
+    final fabric = material(
+      id: 'fabric',
+      code: 'FAB',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
     final roll = material(
       id: 'roll',
       code: 'ROLL',
@@ -134,7 +139,12 @@ void main() {
     expect(woven.ok, isTrue);
     expect(needOf(woven, fabric.id), '31.5');
 
-    final dye = material(id: 'dye', code: 'DYE', kind: ItemKind.raw, uomId: 'g');
+    final dye = material(
+      id: 'dye',
+      code: 'DYE',
+      kind: ItemKind.raw,
+      uomId: 'g',
+    );
     final dough = material(
       id: 'dough',
       code: 'DOUGH',
@@ -155,11 +165,36 @@ void main() {
   });
 
   test('explodes a sub-assembly and converts the order unit', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final sole = material(id: 'sole', code: 'SOLE', kind: ItemKind.raw, uomId: 'pcs');
-    final upper = material(id: 'upper', code: 'UPPER', kind: ItemKind.semiFinished, uomId: 'pcs');
-    final leather = material(id: 'leather', code: 'LEATHER', kind: ItemKind.raw, uomId: 'm');
-    final thread = material(id: 'thread', code: 'THREAD', kind: ItemKind.raw, uomId: 'm');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final sole = material(
+      id: 'sole',
+      code: 'SOLE',
+      kind: ItemKind.raw,
+      uomId: 'pcs',
+    );
+    final upper = material(
+      id: 'upper',
+      code: 'UPPER',
+      kind: ItemKind.semiFinished,
+      uomId: 'pcs',
+    );
+    final leather = material(
+      id: 'leather',
+      code: 'LEATHER',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
+    final thread = material(
+      id: 'thread',
+      code: 'THREAD',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
     final upperBom = recipe(
       id: 'upper-bom',
       parentId: upper.id,
@@ -192,8 +227,18 @@ void main() {
     expect(made.tree[1].level, 1);
     expect(made.tree[1].children.first.level, 2);
 
-    final flour = material(id: 'flour', code: 'FLOUR', kind: ItemKind.raw, uomId: 'kg');
-    final bread = material(id: 'bread', code: 'BREAD', kind: ItemKind.finished, uomId: 'kg');
+    final flour = material(
+      id: 'flour',
+      code: 'FLOUR',
+      kind: ItemKind.raw,
+      uomId: 'kg',
+    );
+    final bread = material(
+      id: 'bread',
+      code: 'BREAD',
+      kind: ItemKind.finished,
+      uomId: 'kg',
+    );
     final loaf = recipe(
       id: 'loaf',
       parentId: bread.id,
@@ -211,9 +256,24 @@ void main() {
   });
 
   test('treats inline children as the purchase lines', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final upper = material(id: 'upper', code: 'UPPER', kind: ItemKind.semiFinished, uomId: 'pcs');
-    final leather = material(id: 'leather', code: 'LEATHER', kind: ItemKind.raw, uomId: 'm');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final upper = material(
+      id: 'upper',
+      code: 'UPPER',
+      kind: ItemKind.semiFinished,
+      uomId: 'pcs',
+    );
+    final leather = material(
+      id: 'leather',
+      code: 'LEATHER',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
     final bom = recipe(
       id: 'shoe-bom',
       parentId: shoe.id,
@@ -231,9 +291,24 @@ void main() {
   });
 
   test('refuses a nested formula and inline children together', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final upper = material(id: 'upper', code: 'UPPER', kind: ItemKind.semiFinished, uomId: 'pcs');
-    final leather = material(id: 'leather', code: 'LEATHER', kind: ItemKind.raw, uomId: 'm');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final upper = material(
+      id: 'upper',
+      code: 'UPPER',
+      kind: ItemKind.semiFinished,
+      uomId: 'pcs',
+    );
+    final leather = material(
+      id: 'leather',
+      code: 'LEATHER',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
     final upperBom = recipe(
       id: 'upper-bom',
       parentId: upper.id,
@@ -260,8 +335,18 @@ void main() {
   });
 
   test('refuses a cycle, a crossed unit, and a zero base', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final upper = material(id: 'upper', code: 'UPPER', kind: ItemKind.semiFinished, uomId: 'pcs');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final upper = material(
+      id: 'upper',
+      code: 'UPPER',
+      kind: ItemKind.semiFinished,
+      uomId: 'pcs',
+    );
     final shoeBom = recipe(
       id: 'shoe-bom',
       parentId: shoe.id,
@@ -274,7 +359,11 @@ void main() {
       baseUomId: 'pcs',
       lines: [line(itemId: shoe.id, qty: '1', uomId: 'pcs')],
     );
-    final loop = explode(bom: shoeBom, items: [shoe, upper], extras: [upperBom]);
+    final loop = explode(
+      bom: shoeBom,
+      items: [shoe, upper],
+      extras: [upperBom],
+    );
     expect(loop.issues.map((issue) => issue.code), contains('cycle'));
     expect(loop.needs, isEmpty);
 
@@ -287,7 +376,10 @@ void main() {
       ),
       items: [shoe, upper],
     );
-    expect(mixed.issues.map((issue) => issue.code), contains('line_uom_mismatch'));
+    expect(
+      mixed.issues.map((issue) => issue.code),
+      contains('line_uom_mismatch'),
+    );
 
     final empty = BomCalculator.run(
       recipe: recipe(
@@ -299,15 +391,34 @@ void main() {
       ),
       orderQuantity: q('1'),
       orderUomId: 'pcs',
-      snapshot: BomSnapshot(items: {shoe.id: shoe, upper.id: upper}, units: units, boms: const []),
+      snapshot: BomSnapshot(
+        items: {shoe.id: shoe, upper.id: upper},
+        units: units,
+        boms: const [],
+      ),
     );
     expect(empty.issues.single.code, 'base_quantity_invalid');
   });
 
   test('does not explode a draft sub-assembly', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final upper = material(id: 'upper', code: 'UPPER', kind: ItemKind.semiFinished, uomId: 'pcs');
-    final leather = material(id: 'leather', code: 'LEATHER', kind: ItemKind.raw, uomId: 'm');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final upper = material(
+      id: 'upper',
+      code: 'UPPER',
+      kind: ItemKind.semiFinished,
+      uomId: 'pcs',
+    );
+    final leather = material(
+      id: 'leather',
+      code: 'LEATHER',
+      kind: ItemKind.raw,
+      uomId: 'm',
+    );
     final draft = recipe(
       id: 'upper-bom',
       parentId: upper.id,
@@ -321,15 +432,29 @@ void main() {
       baseUomId: 'pcs',
       lines: [line(itemId: upper.id, qty: '1', uomId: 'pcs')],
     );
-    final made = explode(bom: shoeBom, items: [shoe, upper, leather], extras: [draft]);
+    final made = explode(
+      bom: shoeBom,
+      items: [shoe, upper, leather],
+      extras: [draft],
+    );
     expect(made.ok, isTrue);
     expect(made.needs.single.itemId, upper.id);
     expect(made.warnings.single.code, 'draft_not_exploded');
   });
 
   test('version and code rules reject duplicates', () {
-    final shoe = material(id: 'shoe', code: 'SHOE', kind: ItemKind.finished, uomId: 'pcs');
-    final sole = material(id: 'sole', code: 'SOLE', kind: ItemKind.raw, uomId: 'pcs');
+    final shoe = material(
+      id: 'shoe',
+      code: 'SHOE',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
+    final sole = material(
+      id: 'sole',
+      code: 'SOLE',
+      kind: ItemKind.raw,
+      uomId: 'pcs',
+    );
     final first = recipe(
       id: 'one',
       parentId: shoe.id,
@@ -355,7 +480,12 @@ void main() {
   });
 
   test('a need above stock is a shortage and a catalog parent is allowed', () {
-    final sole = material(id: 'sole', code: 'SOLE', kind: ItemKind.raw, uomId: 'pcs');
+    final sole = material(
+      id: 'sole',
+      code: 'SOLE',
+      kind: ItemKind.raw,
+      uomId: 'pcs',
+    );
     final made = BillOfMaterials(
       id: 'cat-bom',
       code: 'BOM-CAT-001',

@@ -36,18 +36,11 @@ class ProductionBloc extends Bloc<ProductionEvent, ProductionState> {
 
   final ProductionFloorService _floor;
   final BoxLabelPrinter _printer;
-  Timer? _printerSyncTimer;
 
   /// Drops scans already queued while the camera is paused. Slightly shorter
   /// than the scanner's 2s capture lock so the next product is accepted.
   static const _scanCooldown = Duration(milliseconds: 1700);
   DateTime? _scanLockedUntil;
-
-  @override
-  Future<void> close() {
-    _printerSyncTimer?.cancel();
-    return super.close();
-  }
 
   ProductionView? get _view => state.view;
 
@@ -60,9 +53,6 @@ class ProductionBloc extends Bloc<ProductionEvent, ProductionState> {
       final snapshot = await _floor.load();
       if (emit.isDone) return;
       emit(ProductionReady(ProductionView.fromSnapshot(snapshot)));
-      // Do not block the floor on this. The delay lets the debug service
-      // finish attaching before Android shows the Bluetooth permission UI.
-      _schedulePrinterSync();
     } catch (error) {
       if (emit.isDone) return;
       emit(ProductionFailure(_message(error)));
@@ -289,6 +279,19 @@ class ProductionBloc extends Bloc<ProductionEvent, ProductionState> {
       );
       return;
     }
+    final active = current.activeBox;
+    final wouldSeal =
+        active != null && (active.contentCounter + 1) >= active.maxCapacity;
+    if (wouldSeal && !current.printerConnected) {
+      emit(
+        ProductionReady(
+          current.withBanner(
+            'Printer belum terhubung. Sambungkan printer dulu sebelum box penuh (${active.contentCounter}/${active.maxCapacity}).',
+          ),
+        ),
+      );
+      return;
+    }
     _scanLockedUntil = DateTime.now().add(_scanCooldown);
     try {
       final mutation = await _floor.incrementProduct(
@@ -306,14 +309,6 @@ class ProductionBloc extends Bloc<ProductionEvent, ProductionState> {
       if (emit.isDone) return;
       emit(ProductionReady(current.withBanner(_message(error))));
     }
-  }
-
-  void _schedulePrinterSync() {
-    _printerSyncTimer?.cancel();
-    _printerSyncTimer = Timer(const Duration(seconds: 1), () {
-      if (isClosed) return;
-      add(const ProductionPrinterSyncRequested());
-    });
   }
 
   Future<void> _onPrinterSync(

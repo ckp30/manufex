@@ -124,11 +124,13 @@ ProductionTrackingSnapshot buildProductionTrackingSnapshot({
       case ProductionBoxStatus.inProduction:
         openBoxes++;
       case ProductionBoxStatus.inTransit:
+      case ProductionBoxStatus.observation:
         inTransit++;
       case ProductionBoxStatus.completed:
       case ProductionBoxStatus.qcPassed:
         completed++;
       case ProductionBoxStatus.locked:
+      case ProductionBoxStatus.dispositioned:
         break;
     }
   }
@@ -188,20 +190,20 @@ List<RepairStage> _repairStages(List<TrackingRejectInput> rejects) {
   }
   return [
     for (final rows in grouped.values)
-      rows.map((row) => row.stage).fold<RepairStage>(
-        RepairStage.waiting,
-        (current, stage) {
-          // Prefer repairing > waiting > repaired when stages disagree.
-          if (stage == RepairStage.repairing ||
-              current == RepairStage.repairing) {
-            return RepairStage.repairing;
-          }
-          if (stage == RepairStage.waiting || current == RepairStage.waiting) {
-            return RepairStage.waiting;
-          }
-          return RepairStage.repaired;
-        },
-      ),
+      rows.map((row) => row.stage).fold<RepairStage>(RepairStage.waiting, (
+        current,
+        stage,
+      ) {
+        // Prefer repairing > waiting > repaired when stages disagree.
+        if (stage == RepairStage.repairing ||
+            current == RepairStage.repairing) {
+          return RepairStage.repairing;
+        }
+        if (stage == RepairStage.waiting || current == RepairStage.waiting) {
+          return RepairStage.waiting;
+        }
+        return RepairStage.repaired;
+      }),
   ];
 }
 

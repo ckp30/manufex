@@ -37,10 +37,8 @@ class _LaunchGateState extends State<LaunchGate> {
   var _leaving = false;
   String? _errorMessage;
 
-  bool get _allowed => isMobilePhonePlatform(
-        isWeb: widget.isWeb,
-        platform: widget.platform,
-      );
+  bool get _allowed =>
+      isMobilePhonePlatform(isWeb: widget.isWeb, platform: widget.platform);
 
   @override
   void initState() {
@@ -76,8 +74,8 @@ class _LaunchGateState extends State<LaunchGate> {
       if (mounted) {
         setState(() {
           _errorMessage = sl.isRegistered<AppLanguage>()
-              ? AppStrings(sl<AppLanguage>().indonesian).startupFailed
-              : const AppStrings(true).startupFailed;
+              ? AppStrings.fromBool(sl<AppLanguage>().indonesian).startupFailed
+              : AppStrings.fromBool(true).startupFailed;
         });
       }
       return;

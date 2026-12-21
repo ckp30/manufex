@@ -83,7 +83,11 @@ void main() {
   }
 
   test('activating a revision closes the previous active recipe', () async {
-    final shoe = await addItem(name: 'Sepatu', kind: ItemKind.finished, uomId: 'pcs');
+    final shoe = await addItem(
+      name: 'Sepatu',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
     final sole = await addItem(name: 'Sol', kind: ItemKind.raw, uomId: 'pcs');
     final line = BomLine(
       id: '',
@@ -96,11 +100,21 @@ void main() {
       position: 0,
     );
     final first = await directory.saveBom(
-      input(parent: shoe, version: '1.0', status: BomStatus.active, lines: [line]),
+      input(
+        parent: shoe,
+        version: '1.0',
+        status: BomStatus.active,
+        lines: [line],
+      ),
     );
     now = now.add(const Duration(minutes: 1));
     final second = await directory.saveBom(
-      input(parent: shoe, version: '1.1', status: BomStatus.active, lines: [line]),
+      input(
+        parent: shoe,
+        version: '1.1',
+        status: BomStatus.active,
+        lines: [line],
+      ),
     );
 
     expect(directory.bom(first.id)!.status, BomStatus.deprecated);
@@ -125,7 +139,8 @@ void main() {
     expect(revision.lines.single.scrapPercent.format(), '5');
     expect(revision.id, isNot(second.id));
 
-    final stored = Hive.box<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials).get(revision.id);
+    final stored = Hive.box<BillOfMaterialsModel>(HiveBoxes.billsOfMaterials)
+        .get(revision.id);
     expect(stored!.toEntity().lines.single.phase, 'Pasang');
 
     final preview = directory.preview(
@@ -206,7 +221,10 @@ void main() {
     expect(preview.needs.single.quantity.format(), '24');
     expect(preview.needs.single.uomCode, 'PCS');
     expect(() => directory.deleteUnit(box.id), throwsA(isA<CacheException>()));
-    expect(() => directory.deleteItem(screw.id), throwsA(isA<CacheException>()));
+    expect(
+      () => directory.deleteItem(screw.id),
+      throwsA(isA<CacheException>()),
+    );
   });
 
   test('footwear codes stay separate from stored sector indexes', () async {
@@ -222,7 +240,11 @@ void main() {
   });
 
   test('a saved formula keeps the production quantity', () async {
-    final shoe = await addItem(name: 'Sepatu', kind: ItemKind.finished, uomId: 'pcs');
+    final shoe = await addItem(
+      name: 'Sepatu',
+      kind: ItemKind.finished,
+      uomId: 'pcs',
+    );
     final sole = await addItem(name: 'Sol', kind: ItemKind.raw, uomId: 'pcs');
     final saved = await directory.saveBom(
       BomInput(

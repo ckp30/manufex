@@ -162,7 +162,7 @@ class BluetoothLabelPrinter implements BoxLabelPrinter {
         if (printer == null || !seen.add(printer.address)) continue;
         list.add(printer);
       }
-      if (open && active != null) {
+      if (open) {
         final current = _asNearby(active, open: true, active: active)!;
         if (seen.add(current.address)) {
           list.add(current);

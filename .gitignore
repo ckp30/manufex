@@ -48,15 +48,13 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Supabase publishable key. Copy supabase.env.example.json.
-supabase.env.json
-
-# Resend sending key. Never commit.
-resend.env.json
-
-# Gemini API key for warehouse search.
-gemini.env.json
+# Local secret env/config files. Never commit. Keep *.example.json tracked.
+*.env.json
+!*.env.example.json
 
 # Cloudflare Pages deploy token. Never commit.
 web/cloudflare.env
 .wrangler/
+
+# Local OpenCode workspace config/state.
+.opencode/

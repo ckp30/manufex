@@ -18,6 +18,7 @@ import 'package:manufex/features/bom/presentation/pages/bom_editor_page.dart';
 import 'package:manufex/features/bom/presentation/pages/inventory_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_control_page.dart';
 import 'package:manufex/features/catalog/presentation/pages/quality_scanner_page.dart';
+import 'package:manufex/features/catalog/presentation/pages/repack_page.dart';
 import 'package:manufex/features/dashboard/presentation/pages/tracking_dashboard_page.dart';
 import 'package:manufex/features/ppic/presentation/pages/ppic_page.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
@@ -128,6 +129,10 @@ GoRouter createAppRouter({
             builder: (context, state) => const QualityScannerPage(),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.repack,
+        builder: (context, state) => const RepackPage(),
       ),
       GoRoute(
         path: AppRoutes.sales,

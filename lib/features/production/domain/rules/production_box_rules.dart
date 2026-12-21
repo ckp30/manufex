@@ -15,8 +15,36 @@ abstract final class ProductionBoxRules {
     if (status == ProductionBoxStatus.locked) {
       throw const CacheException('Box is already locked.');
     }
+    if (status == ProductionBoxStatus.observation) {
+      throw const CacheException(
+        'Box is under observation. Record a disposition before QC decision.',
+      );
+    }
+    if (status == ProductionBoxStatus.dispositioned) {
+      throw const CacheException('Box has already been dispositioned.');
+    }
     throw CacheException(
       'Only an in-transit box can be inspected (current: ${status.storageValue}).',
+    );
+  }
+
+  static void ensureCanObserve(ProductionBoxStatus status) {
+    if (status == ProductionBoxStatus.inTransit) return;
+    if (status == ProductionBoxStatus.observation) {
+      throw const CacheException('Box is already under observation.');
+    }
+    if (status == ProductionBoxStatus.dispositioned) {
+      throw const CacheException('Box has already been dispositioned.');
+    }
+    throw CacheException(
+      'Only an in-transit box can be moved to observation (current: ${status.storageValue}).',
+    );
+  }
+
+  static void ensureCanDispose(ProductionBoxStatus status) {
+    if (status == ProductionBoxStatus.observation) return;
+    throw CacheException(
+      'Only an observation box can be dispositioned (current: ${status.storageValue}).',
     );
   }
 

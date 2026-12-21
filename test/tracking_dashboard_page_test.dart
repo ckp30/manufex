@@ -112,7 +112,7 @@ void main() {
           theme: AppTheme.light(),
           builder: (context, child) {
             return AppStringsHost(
-              strings: const AppStrings(true),
+              strings: AppStrings.fromBool(true),
               child: child ?? const SizedBox.shrink(),
             );
           },

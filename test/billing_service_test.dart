@@ -110,7 +110,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: AppStringsHost(
-          strings: const AppStrings(true),
+          strings: AppStrings.fromBool(true),
           child: const PricingPage(),
         ),
       ),

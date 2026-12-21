@@ -5,6 +5,8 @@ import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
+import 'package:manufex/app/widgets/role_page_guide.dart';
+import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:go_router/go_router.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/core/constants/app_constants.dart';
@@ -31,7 +33,8 @@ class QualityControlPage extends StatefulWidget {
   State<QualityControlPage> createState() => _QualityControlPageState();
 }
 
-class _QualityControlPageState extends State<QualityControlPage> {
+class _QualityControlPageState extends State<QualityControlPage>
+    with TickerProviderStateMixin {
   final _scans = sl<RejectScanLocalService>();
   final _recorder = sl<RejectScanService>();
   final _printer = sl<BoxLabelPrinter>();
@@ -42,10 +45,13 @@ class _QualityControlPageState extends State<QualityControlPage> {
   late var _printerConnected = _printer.isConnected;
   late String? _printerName = _printer.connectedName;
   late final StreamSubscription<dynamic> _changes;
+  late final TabController _tabController;
+  final _rejectScanKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
     _changes = _scans.watch().listen((_) => _reload());
     unawaited(_refresh());
     unawaited(_syncPrinter());
@@ -54,6 +60,7 @@ class _QualityControlPageState extends State<QualityControlPage> {
   @override
   void dispose() {
     unawaited(_changes.cancel());
+    _tabController.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -166,6 +173,63 @@ class _QualityControlPageState extends State<QualityControlPage> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _activateTab(int index) async {
+    if (_tabController.index == index) return;
+    // Jump instantly: the spotlight itself still morphs over 350ms.
+    _tabController.animateTo(index, duration: Duration.zero);
+  }
+
+  List<CoachmarkStep> _guideSteps(bool indonesian) {
+    String t(String id, String en) => indonesian ? id : en;
+    return [
+      CoachmarkStep(
+        title: t('Scan/Input QR', 'Scan/enter QR'),
+        body: t(
+          'Scan atau masukkan QR box In-Transit untuk memilih box.',
+          'Scan or enter an In-Transit box QR to select a box.',
+        ),
+        key: QcInspectionPanel.qrKey,
+        onActivate: () => _activateTab(0),
+      ),
+      CoachmarkStep(
+        title: t('Pilih antrean', 'Select queue'),
+        body: t(
+          'Pilih box dari antrean inspeksi In-Transit.',
+          'Select a box from the In-Transit inspection queue.',
+        ),
+        key: QcInspectionPanel.queueKey,
+        onActivate: () => _activateTab(0),
+      ),
+      CoachmarkStep(
+        title: t('Submit QC', 'Submit QC'),
+        body: t(
+          'Isi sample/hasil lalu submit In-Line/Final QC.',
+          'Fill sample/results then submit In-Line/Final QC.',
+        ),
+        key: QcInspectionPanel.inspectKey,
+        onActivate: () => _activateTab(0),
+      ),
+      CoachmarkStep(
+        title: t('Observasi / Disposisi', 'Observation / disposition'),
+        body: t(
+          'Tandai observasi lalu buka box observasi untuk disposisi OK/Rework/Reject.',
+          'Flag observation then open the observed box to set OK/Rework/Reject disposition.',
+        ),
+        key: QcInspectionPanel.observeKey,
+        onActivate: () => _activateTab(0),
+      ),
+      CoachmarkStep(
+        title: t('Reject / Repair', 'Reject / Repair'),
+        body: t(
+          'Scan produk reject di tab ini untuk packing box repair.',
+          'Scan rejected products on this tab to pack a repair box.',
+        ),
+        key: _rejectScanKey,
+        onActivate: () => _activateTab(1),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppStrings.of(context);
@@ -176,6 +240,11 @@ class _QualityControlPageState extends State<QualityControlPage> {
         appBar: AppBar(
           title: Text(text.qualityControl),
           actions: [
+            RolePageGuide(
+              role: UserRole.qualityControl,
+              route: AppRoutes.quality,
+              steps: _guideSteps(text.indonesian),
+            ),
             IconButton(
               tooltip: text.bluetoothDevices,
               onPressed: _showPrinterSheet,
@@ -188,109 +257,143 @@ class _QualityControlPageState extends State<QualityControlPage> {
             ),
             const ProfileAppBarAction(),
           ],
-        ),
-        body: RefreshIndicator(
-          color: AppColors.indigo,
-          onRefresh: _refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              if (sl.isRegistered<QcInspectionService>()) ...[
-                const QcInspectionPanel(),
-                const SizedBox(height: 20),
-              ],
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: _showPrinterSheet,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tone.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: tone.withValues(alpha: 0.35)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _printerConnected
-                            ? Icons.print_outlined
-                            : Icons.print_disabled,
-                        size: 18,
-                        color: tone,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          text.printerStatus(
-                            _printerName ?? AppConstants.thermalPrinterName,
-                            connected: _printerConnected,
-                          ),
-                          style: const TextStyle(
-                            color: AppColors.text,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          bottom: TabBar(
+            controller: _tabController,
+            indicatorColor: AppColors.indigo,
+            dividerColor: Colors.transparent,
+            labelColor: AppColors.text,
+            unselectedLabelColor: AppColors.textMuted,
+            tabs: [
+              Tab(text: text.indonesian ? 'Inspeksi' : 'Inspection'),
+              Tab(
+                text: text.indonesian ? 'Reject / Repair' : 'Reject / Repair',
               ),
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.indigo.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      text.finishedAndReject,
-                      style: const TextStyle(
-                        color: AppColors.text,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      text.finishedAndRejectBody,
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () => context.push(AppRoutes.qualityScan),
-                icon: const Icon(Icons.qr_code_scanner_rounded),
-                label: Text(text.scanRejectProduct),
-              ),
-              const SizedBox(height: 20),
-              _OpenRejectBoxes(boxes: _open, onSeal: _seal),
-              const SizedBox(height: 20),
-              _RepairStockSection(
-                boxes: _repairBoxes,
-                code: _code,
-                onFind: _find,
-                onOpen: _openBox,
-              ),
-              const SizedBox(height: 20),
-              RejectHistoryList(scans: _rejects),
             ],
           ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            RefreshIndicator(
+              color: AppColors.indigo,
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  if (sl.isRegistered<QcInspectionService>())
+                    const QcInspectionPanel()
+                  else
+                    Text(
+                      text.indonesian
+                          ? 'Layanan inspeksi tidak tersedia.'
+                          : 'Inspection service is unavailable.',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                ],
+              ),
+            ),
+            RefreshIndicator(
+              color: AppColors.indigo,
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _showPrinterSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tone.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _printerConnected
+                                ? Icons.print_outlined
+                                : Icons.print_disabled,
+                            size: 18,
+                            color: tone,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              text.printerStatus(
+                                _printerName ?? AppConstants.thermalPrinterName,
+                                connected: _printerConnected,
+                              ),
+                              style: const TextStyle(
+                                color: AppColors.text,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.indigo.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          text.finishedAndReject,
+                          style: const TextStyle(
+                            color: AppColors.text,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          text.finishedAndRejectBody,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    key: _rejectScanKey,
+                    onPressed: () => context.push(AppRoutes.qualityScan),
+                    icon: const Icon(Icons.qr_code_scanner_rounded),
+                    label: Text(text.scanRejectProduct),
+                  ),
+                  const SizedBox(height: 20),
+                  _OpenRejectBoxes(boxes: _open, onSeal: _seal),
+                  const SizedBox(height: 20),
+                  _RepairStockSection(
+                    boxes: _repairBoxes,
+                    code: _code,
+                    onFind: _find,
+                    onOpen: _openBox,
+                  ),
+                  const SizedBox(height: 20),
+                  RejectHistoryList(scans: _rejects),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

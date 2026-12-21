@@ -102,6 +102,30 @@ class ProductionBoxLocalService extends HiveLocalService<ProductionBoxModel> {
     }, at: at);
   }
 
+  Future<ProductionBoxModel> markObservation(String id, {DateTime? at}) {
+    return _update(id, (item, now) {
+      return item.copyWith(
+        currentStatus: ProductionBoxStatus.observation,
+        inTransitAt: item.inTransitAt ?? now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+        clearLastSyncedAt: true,
+      );
+    }, at: at);
+  }
+
+  Future<ProductionBoxModel> markDispositioned(String id, {DateTime? at}) {
+    return _update(id, (item, now) {
+      return item.copyWith(
+        currentStatus: ProductionBoxStatus.dispositioned,
+        inTransitAt: item.inTransitAt ?? now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+        clearLastSyncedAt: true,
+      );
+    }, at: at);
+  }
+
   Future<ProductionBoxModel> markCompleted(String id, {DateTime? at}) {
     return _update(id, (item, now) {
       return item.copyWith(

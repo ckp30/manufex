@@ -14,6 +14,7 @@ abstract final class AppRoutes {
   static const bomEditor = '/catalog/bom/edit';
   static const quality = '/quality';
   static const qualityScan = '/quality/scan';
+  static const repack = '/repack';
   static const sales = '/sales';
   static const ppic = '/ppic';
   static const unauthorized = '/unauthorized';

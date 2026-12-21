@@ -55,7 +55,10 @@ abstract final class SopStoreKeys {
   static const materialIssues = 'sop_material_issues';
   static const downtimeEvents = 'sop_downtime_events';
   static const scrapEvents = 'sop_scrap_events';
+  static const replenishments = 'sop_replenishments';
   static const qcInspections = 'sop_qc_inspections';
+  static const qcObservations = 'sop_qc_observations';
+  static const repackTasks = 'sop_repack_tasks';
   static const warehouseLocations = 'sop_warehouse_locations';
   static const putaways = 'sop_putaways';
   static const pickLists = 'sop_pick_lists';

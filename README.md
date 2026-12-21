@@ -173,7 +173,7 @@ Atau upload `build/web` / `build/manufex-portal-web.zip` lewat dashboard Pages â
 - Lokal: Hive (`syncStatus` pending / syncing / synced / failed).
 - Remote: Supabase Postgres dengan **tenant RLS** per `subscription_account_id`. Sync lantai hanya jalan setelah login NIK (JWT + `claim_employee_auth`); `anon` tidak lagi bisa baca/tulis tabel lantai. Setiap upsert di-stamp dengan account karyawan lewat `current_subscription_account_id()`.
 - CRUD sync di `SupabaseCrudSync` untuk WO, kemasan, box, katalog, reject scans (termasuk packing/repair), units of measure (seed per-tenant), inventory items, dan bills of materials (lines sebagai jsonb).
-- Schema & urutan apply: lihat `supabase/README.md` (runbook). File utama: `schema.sql`, `tenant_rls.sql`, `tenant_role_rls.sql`, `sync_hardening.sql`, `subscription_lifecycle.sql`, `subscription_entitlement.sql`, `server_time_sync.sql`.
+- Schema & urutan apply: lihat `supabase/README.md` (runbook). Migrasi kanonik ada di `supabase/migrations/` (berurutan): `20251201000001_schema.sql` s.d. `20251201000007_server_time_sync.sql`.
 
 ## Printer label
 
@@ -239,6 +239,7 @@ test/
 
 ## Operasi
 
-- CI: `.github/workflows/ci.yml` (`flutter analyze` + `test`; build web di push).
+- CI: `.github/workflows/ci.yml` (format/analyze/test + coverage, cek migrasi Supabase, build debug Android, build release AAB/web/iOS compile-check pada push/manual).
+- Runbook operasional (setup env/SQL, rilis, troubleshooting): `docs/runbook.md`.
 - Deploy portal: `./scripts/deploy_cloudflare_pages.sh` (butuh `CLOUDFLARE_API_TOKEN`).
 - Setelah secret/service_role pernah di-reveal di dashboard, rotasi kunci di Supabase.

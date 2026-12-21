@@ -218,12 +218,7 @@ void main() {
 
   test('blocks web and non-phone devices from the operational app', () {
     const authed = AuthAuthenticated(
-      User(
-        id: '1',
-        name: 'Op',
-        username: 'operator',
-        role: UserRole.operator,
-      ),
+      User(id: '1', name: 'Op', username: 'operator', role: UserRole.operator),
     );
 
     expect(

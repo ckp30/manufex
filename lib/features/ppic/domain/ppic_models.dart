@@ -77,12 +77,21 @@ class MrpLineNeed {
   final double onOrder;
   final String unit;
 
+  /// Net shortage after considering stock on hand AND open PO/on-order.
   double get shortfall {
     final gap = requiredQty - onHand - onOrder;
     return gap > 0 ? gap : 0;
   }
 
   bool get isShort => shortfall > 0;
+
+  /// Physical stock-on-hand shortage (ignores on-order, which is not yet received).
+  double get onHandShortfall {
+    final gap = requiredQty - onHand;
+    return gap > 0 ? gap : 0;
+  }
+
+  bool get isOnHandShort => onHandShortfall > 0;
 }
 
 class MrpRunResult {
@@ -96,8 +105,13 @@ class MrpRunResult {
   final int orderQty;
   final List<MrpLineNeed> lines;
 
+  /// Net shortages (after on-order). Used for PR creation.
   List<MrpLineNeed> get shortages =>
       lines.where((line) => line.isShort).toList();
+
+  /// Physical on-hand shortages. Used to block WO creation.
+  List<MrpLineNeed> get onHandShortages =>
+      lines.where((line) => line.isOnHandShort).toList();
 }
 
 class WorkOrderPlan {

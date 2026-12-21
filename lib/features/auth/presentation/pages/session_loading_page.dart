@@ -63,10 +63,12 @@ class _DashboardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -113,7 +115,7 @@ class _DashboardSkeleton extends StatelessWidget {
           const _Block(height: 72, radius: 16),
           const SizedBox(height: 10),
           const _Block(height: 72, radius: 16),
-          const Spacer(),
+          const SizedBox(height: 24),
           const Center(child: _Block(width: 160, height: 10)),
         ],
       ),
@@ -122,11 +124,7 @@ class _DashboardSkeleton extends StatelessWidget {
 }
 
 class _Block extends StatelessWidget {
-  const _Block({
-    this.width,
-    required this.height,
-    this.radius = 10,
-  });
+  const _Block({this.width, required this.height, this.radius = 10});
 
   final double? width;
   final double height;

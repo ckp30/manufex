@@ -25,6 +25,13 @@ abstract final class AppConstants {
   static const productionFieldKey = 'manufex_production_field';
   static const autoUpdateKey = 'manufex_auto_update';
 
+  /// Public JSON manifest for Android APK updates (Cloudflare R2/public URL).
+  /// Leave empty to disable remote update checks.
+  static const updateManifestUrl = '';
+
+  /// Android method channel used for APK installer intents.
+  static const updateChannelName = 'com.manufex.manufex/app_update';
+
   /// Bluetooth thermal printer the production line connects to automatically.
   /// Match is by [thermalPrinterAddress] when it is set, otherwise by name.
   static const thermalPrinterName = 'Manufex Printer';

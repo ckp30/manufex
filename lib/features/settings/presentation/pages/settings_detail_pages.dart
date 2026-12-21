@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,7 @@ import 'package:manufex/features/settings/presentation/settings_scaffold.dart';
 import 'package:manufex/app/locale/app_language.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/core/sync/sync_status_banner.dart';
+import 'package:manufex/core/update/app_update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -227,12 +230,18 @@ class AutoUpdatePage extends StatefulWidget {
 }
 
 class _AutoUpdatePageState extends State<AutoUpdatePage> {
-  late bool _enabled =
-      sl<SharedPreferences>().getBool(AppConstants.autoUpdateKey) ?? false;
+  late final AppUpdateService _updates = sl<AppUpdateService>();
+  late bool _enabled = _updates.autoUpdateEnabled;
+  var _checking = false;
+  var _downloading = false;
+  double? _progress;
+  AppUpdateCheckResult? _result;
+  String? _downloadedPath;
 
   @override
   Widget build(BuildContext context) {
     final text = AppStrings.of(context);
+    final result = _result;
     return SettingsScaffold(
       title: text.autoUpdate,
       children: [
@@ -242,14 +251,234 @@ class _AutoUpdatePageState extends State<AutoUpdatePage> {
           title: Text(text.autoUpdate),
           value: _enabled,
           onChanged: (value) async {
-            await sl<SharedPreferences>().setBool(
-              AppConstants.autoUpdateKey,
-              value,
-            );
+            await _updates.setAutoUpdateEnabled(value);
             if (mounted) setState(() => _enabled = value);
           },
         ),
+        const SizedBox(height: 8),
+        _Fact(
+          label: text.currentVersionLabel,
+          value: result == null
+              ? '${AppConstants.appVersion} (${AppConstants.appBuild})'
+              : '${result.currentVersion} (${result.currentBuild})',
+        ),
+        if (result?.info != null)
+          _Fact(
+            label: text.latestVersionLabel,
+            value:
+                '${result!.info!.latestVersion} (${result.info!.latestBuild})',
+          ),
+        if (result != null) ...[
+          const SizedBox(height: 8),
+          _UpdateStatusCard(result: result, text: text),
+        ],
+        if (_downloading) ...[
+          const SizedBox(height: 12),
+          LinearProgressIndicator(value: _progress),
+          const SizedBox(height: 8),
+          Text(
+            _progress == null
+                ? text.downloadingUpdate
+                : '${text.downloadingUpdate} ${(_progress! * 100).toStringAsFixed(0)}%',
+            style: const TextStyle(color: AppColors.textMuted),
+          ),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: (_checking || _downloading) ? null : _check,
+          icon: _checking
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.system_update_alt_outlined),
+          label: Text(
+            _checking ? text.checkingForUpdates : text.checkForUpdates,
+          ),
+        ),
+        if (result?.hasUpdate == true && !_downloading) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _downloadAndInstall,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(text.downloadUpdate),
+          ),
+        ],
+        if (_downloadedPath != null && !_downloading) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _installDownloaded,
+            icon: const Icon(Icons.install_mobile_outlined),
+            label: Text(text.installUpdate),
+          ),
+        ],
       ],
+    );
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _downloadedPath = null;
+    });
+    final result = await _updates.checkForUpdate();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = result;
+    });
+  }
+
+  Future<void> _downloadAndInstall() async {
+    final info = _result?.info;
+    if (info == null) return;
+    final text = AppStrings.of(context);
+    final canInstall = await _updates.canInstallPackages();
+    if (!canInstall && mounted) {
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(text.installUpdate),
+          content: Text(text.updateInstallPermissionBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(text.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(text.openInstallSettings),
+            ),
+          ],
+        ),
+      );
+      if (open == true) {
+        await _updates.openInstallPermissionSettings();
+      }
+      return;
+    }
+
+    setState(() {
+      _downloading = true;
+      _progress = null;
+    });
+    try {
+      final file = await _updates.downloadApk(
+        info,
+        onProgress: (received, total) {
+          if (!mounted) return;
+          setState(() {
+            _progress = total > 0 ? received / total : null;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _downloadedPath = file.path;
+        _progress = 1;
+      });
+      await _updates.installApk(file);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${text.updateDownloadFailed} ($error)')),
+      );
+    }
+  }
+
+  Future<void> _installDownloaded() async {
+    final path = _downloadedPath;
+    if (path == null) return;
+    final text = AppStrings.of(context);
+    try {
+      await _updates.installApk(File(path));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${text.updateInstallFailed} ($error)')),
+      );
+    }
+  }
+}
+
+class _UpdateStatusCard extends StatelessWidget {
+  const _UpdateStatusCard({required this.result, required this.text});
+
+  final AppUpdateCheckResult result;
+  final AppStrings text;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, title, body) = switch (result.status) {
+      AppUpdateStatus.upToDate => (
+        Icons.check_circle_outline,
+        Colors.green,
+        text.updateUpToDate,
+        text.updateUpToDateBody,
+      ),
+      AppUpdateStatus.optional => (
+        Icons.system_update_outlined,
+        Colors.orange,
+        text.updateAvailableTitle,
+        result.info?.releaseNotes.isNotEmpty == true
+            ? result.info!.releaseNotes
+            : text.updateAvailableBody,
+      ),
+      AppUpdateStatus.required => (
+        Icons.warning_amber_rounded,
+        Colors.red,
+        text.updateRequiredTitle,
+        result.info?.releaseNotes.isNotEmpty == true
+            ? result.info!.releaseNotes
+            : text.updateRequiredBody,
+      ),
+      AppUpdateStatus.notConfigured => (
+        Icons.settings_outlined,
+        AppColors.textMuted,
+        text.autoUpdate,
+        text.updateManifestNotConfigured,
+      ),
+      AppUpdateStatus.unavailable => (
+        Icons.cloud_off_outlined,
+        AppColors.textMuted,
+        text.updateCheckFailed,
+        result.message ?? text.updateCheckFailed,
+      ),
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(body, style: const TextStyle(color: AppColors.textMuted)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

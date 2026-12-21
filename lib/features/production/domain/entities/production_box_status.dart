@@ -7,7 +7,13 @@ enum ProductionBoxStatus {
   locked,
 
   /// QC passed — available for finished-goods putaway.
-  qcPassed;
+  qcPassed,
+
+  /// QC observation hold — disposition pending, warehouse must not receive.
+  observation,
+
+  /// Observation/repack disposition finished; original box kept for audit only.
+  dispositioned;
 
   String get storageValue => switch (this) {
     ProductionBoxStatus.inProduction => 'In-Production',
@@ -15,6 +21,8 @@ enum ProductionBoxStatus {
     ProductionBoxStatus.completed => 'Completed',
     ProductionBoxStatus.locked => 'Locked',
     ProductionBoxStatus.qcPassed => 'QC-Passed',
+    ProductionBoxStatus.observation => 'Observation',
+    ProductionBoxStatus.dispositioned => 'Dispositioned',
   };
 
   bool get isReceivableByWarehouse =>
@@ -28,6 +36,8 @@ enum ProductionBoxStatus {
       'Completed' => ProductionBoxStatus.completed,
       'Locked' => ProductionBoxStatus.locked,
       'QC-Passed' => ProductionBoxStatus.qcPassed,
+      'Observation' => ProductionBoxStatus.observation,
+      'Dispositioned' => ProductionBoxStatus.dispositioned,
       _ => throw FormatException('Unknown production box status: $value'),
     };
   }

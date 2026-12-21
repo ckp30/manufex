@@ -350,10 +350,14 @@ class _Remote implements RemoteTableApi {
   }
 
   @override
-  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row) async {
+  Future<Map<String, dynamic>?> upsert(
+    String table,
+    Map<String, dynamic> row,
+  ) async {
     final stored = {
       ...row,
-      'updated_at': row['updated_at'] ?? DateTime.now().toUtc().toIso8601String(),
+      'updated_at':
+          row['updated_at'] ?? DateTime.now().toUtc().toIso8601String(),
     };
     upserts.add({...stored, 'table': table});
     return Map<String, dynamic>.from(stored);

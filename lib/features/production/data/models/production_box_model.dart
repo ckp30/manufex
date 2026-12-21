@@ -23,6 +23,7 @@ class ProductionBoxModel {
     this.syncStatus = SyncStatus.pending,
     this.lastSyncedAt,
     this.mixLines,
+    this.isRepack = false,
   });
 
   @HiveField(0)
@@ -60,6 +61,10 @@ class ProductionBoxModel {
   @HiveField(15)
   final String? mixLines;
 
+  /// True when this box was created by QC/observation repack, not by production scan.
+  @HiveField(16)
+  final bool isRepack;
+
   ProductionBox toEntity() {
     return ProductionBox(
       id: id,
@@ -78,6 +83,7 @@ class ProductionBoxModel {
       syncStatus: syncStatus,
       lastSyncedAt: lastSyncedAt,
       mixLines: mixLines,
+      isRepack: isRepack,
     );
   }
 
@@ -99,6 +105,7 @@ class ProductionBoxModel {
       syncStatus: entity.syncStatus,
       lastSyncedAt: entity.lastSyncedAt,
       mixLines: entity.mixLines,
+      isRepack: entity.isRepack,
     );
   }
 
@@ -117,6 +124,7 @@ class ProductionBoxModel {
     SyncStatus? syncStatus,
     DateTime? lastSyncedAt,
     String? mixLines,
+    bool? isRepack,
     bool clearInTransitAt = false,
     bool clearCompletedAt = false,
     bool clearLastSyncedAt = false,
@@ -141,6 +149,7 @@ class ProductionBoxModel {
           ? null
           : lastSyncedAt ?? this.lastSyncedAt,
       mixLines: clearMixLines ? null : mixLines ?? this.mixLines,
+      isRepack: isRepack ?? this.isRepack,
     );
   }
 
@@ -162,6 +171,7 @@ class ProductionBoxModel {
       'sync_status': syncStatus.name,
       'last_synced_at': lastSyncedAt?.toIso8601String(),
       'mix_lines': mixLines,
+      'is_repack': isRepack,
     };
   }
 }
@@ -193,13 +203,14 @@ class ProductionBoxModelAdapter extends TypeAdapter<ProductionBoxModel> {
       syncStatus: fields[13] as SyncStatus,
       lastSyncedAt: fields[14] as DateTime?,
       mixLines: fields[15] as String?,
+      isRepack: fields[16] as bool? ?? false,
     );
   }
 
   @override
   void write(BinaryWriter writer, ProductionBoxModel obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -231,6 +242,8 @@ class ProductionBoxModelAdapter extends TypeAdapter<ProductionBoxModel> {
       ..writeByte(14)
       ..write(obj.lastSyncedAt)
       ..writeByte(15)
-      ..write(obj.mixLines);
+      ..write(obj.mixLines)
+      ..writeByte(16)
+      ..write(obj.isRepack);
   }
 }

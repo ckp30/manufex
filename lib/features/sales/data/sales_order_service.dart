@@ -58,8 +58,20 @@ class SalesOrderService {
     required String shipTo,
     String specialSpec = '',
   }) async {
+    if (buyerName.trim().isEmpty) {
+      throw const CacheException('Buyer wajib diisi.');
+    }
+    if (productName.trim().isEmpty) {
+      throw const CacheException('Item / produk wajib diisi.');
+    }
     if (quantity <= 0) {
-      throw const CacheException('Quantity must be at least 1.');
+      throw const CacheException('Quantity harus minimal 1.');
+    }
+    if (unitPrice <= 0) {
+      throw const CacheException('Harga harus lebih dari 0.');
+    }
+    if (shipTo.trim().isEmpty) {
+      throw const CacheException('Alamat kirim wajib diisi.');
     }
     final buyer = _buyerByName(buyerName);
     if (unitPrice < buyer.minPrice) {
@@ -142,6 +154,97 @@ class SalesOrderService {
     return updated;
   }
 
+  Future<SalesOrder> update({
+    required String id,
+    required String buyerName,
+    required String productName,
+    required int quantity,
+    required double unitPrice,
+    required DateTime targetDate,
+    required String shipTo,
+    String specialSpec = '',
+  }) async {
+    final current = _byId(id);
+    if (current.status == SalesOrderStatus.confirmed ||
+        current.status == SalesOrderStatus.closed) {
+      throw const CacheException(
+        'Sales order yang sudah dikonfirmasi/selesai tidak bisa diubah.',
+      );
+    }
+    if (buyerName.trim().isEmpty) {
+      throw const CacheException('Buyer wajib diisi.');
+    }
+    if (productName.trim().isEmpty) {
+      throw const CacheException('Item / produk wajib diisi.');
+    }
+    if (quantity <= 0) {
+      throw const CacheException('Quantity harus minimal 1.');
+    }
+    if (unitPrice <= 0) {
+      throw const CacheException('Harga harus lebih dari 0.');
+    }
+    if (shipTo.trim().isEmpty) {
+      throw const CacheException('Alamat kirim wajib diisi.');
+    }
+
+    final buyer = _buyerByName(buyerName);
+    if (unitPrice < buyer.minPrice) {
+      throw CacheException(
+        'Unit price is below minimum ${buyer.minPrice.toStringAsFixed(0)}.',
+      );
+    }
+    final total = unitPrice * quantity;
+    final openCredit = _openCredit(buyerName, excludeOrderId: id) + total;
+    if (openCredit > buyer.creditLimit) {
+      throw CacheException(
+        'Credit limit exceeded for $buyerName '
+        '(${openCredit.toStringAsFixed(0)} / ${buyer.creditLimit.toStringAsFixed(0)}).',
+      );
+    }
+
+    final updated = current.copyWith(
+      buyerName: buyerName.trim(),
+      productName: productName.trim(),
+      quantity: quantity,
+      unitPrice: unitPrice,
+      targetDate: targetDate,
+      shipTo: shipTo.trim(),
+      specialSpec: specialSpec.trim(),
+      updatedAt: _clock(),
+    );
+    await _store.upsert(
+      SopStoreKeys.salesOrders,
+      updated.toJson(),
+      idField: 'id',
+    );
+    await _audit.record(
+      action: 'so.update',
+      entityType: 'sales_order',
+      entityId: id,
+      actorRole: 'sales',
+      summary: 'Updated ${updated.soNumber} for ${updated.buyerName}',
+    );
+    return updated;
+  }
+
+  Future<void> delete(String id) async {
+    final current = _byId(id);
+    if (current.status == SalesOrderStatus.confirmed ||
+        current.status == SalesOrderStatus.closed) {
+      throw const CacheException(
+        'Sales order yang sudah dikonfirmasi/selesai tidak bisa dihapus.',
+      );
+    }
+    await _store.remove(SopStoreKeys.salesOrders, id, idField: 'id');
+    await _audit.record(
+      action: 'so.delete',
+      entityType: 'sales_order',
+      entityId: id,
+      actorRole: 'sales',
+      summary: 'Deleted ${current.soNumber} (${current.buyerName})',
+    );
+  }
+
   SalesOrder _byId(String id) {
     for (final order in list()) {
       if (order.id == id) return order;
@@ -162,10 +265,11 @@ class SalesOrderService {
     );
   }
 
-  double _openCredit(String buyerName) {
+  double _openCredit(String buyerName, {String? excludeOrderId}) {
     final key = buyerName.trim().toLowerCase();
     var total = 0.0;
     for (final order in list()) {
+      if (excludeOrderId != null && order.id == excludeOrderId) continue;
       if (order.buyerName.toLowerCase() != key) continue;
       if (order.status == SalesOrderStatus.closed) continue;
       total += order.lineTotal;

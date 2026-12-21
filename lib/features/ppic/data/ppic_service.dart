@@ -60,25 +60,50 @@ class PpicService {
     return null;
   }
 
-  MrpRunResult runMrp({required String productName, required int orderQty}) {
+  MrpRunResult runMrp({
+    required String productName,
+    required int orderQty,
+    String? catalogProductId,
+  }) {
     if (orderQty <= 0) {
       throw const CacheException('Order quantity must be at least 1.');
     }
+    final name = productName.trim();
+    if (name.isEmpty) {
+      throw const CacheException('Product name is required.');
+    }
     final snapshot = _bomDirectory.snapshot();
-    final parent = _itemByName(snapshot, productName);
-    if (parent == null) {
-      return MrpRunResult(
-        productName: productName,
-        orderQty: orderQty,
-        lines: const [],
+    final byName = _itemByName(snapshot, name);
+    final byCatalog = catalogProductId == null || catalogProductId.isEmpty
+        ? null
+        : _itemByCatalogId(snapshot, catalogProductId);
+    final parent = byName ?? byCatalog;
+    var recipe = parent == null ? null : snapshot.activeFor(parent.id);
+    if (recipe == null &&
+        catalogProductId != null &&
+        catalogProductId.isNotEmpty) {
+      for (final bom in snapshot.boms) {
+        if (bom.parentCatalogId == catalogProductId &&
+            bom.status == BomStatus.active) {
+          if (recipe == null || bom.updatedAt.isAfter(recipe.updatedAt)) {
+            recipe = bom;
+          }
+        }
+      }
+    }
+    if (recipe == null && parent != null) {
+      recipe = snapshot.activeFor(parent.id);
+    }
+    if (parent == null && recipe == null) {
+      throw CacheException(
+        'Produk "$name" tidak ditemukan di master item/BOM. '
+        'Pastikan item/BOM aktif ada dan namanya sama, atau pilih produk katalog yang sudah punya BOM aktif.',
       );
     }
-    final recipe = snapshot.activeFor(parent.id);
     if (recipe == null) {
-      return MrpRunResult(
-        productName: productName,
-        orderQty: orderQty,
-        lines: const [],
+      throw CacheException(
+        'BOM aktif untuk "$name" tidak ditemukan. '
+        'MRP tidak bisa menghitung kebutuhan bahan.',
       );
     }
     final orderQuantity =
@@ -101,11 +126,7 @@ class PpicService {
           unit: need.uomCode,
         ),
     ];
-    return MrpRunResult(
-      productName: productName,
-      orderQty: orderQty,
-      lines: lines,
-    );
+    return MrpRunResult(productName: name, orderQty: orderQty, lines: lines);
   }
 
   Future<List<PurchaseRequisition>> createPrsFromMrp({
@@ -257,6 +278,23 @@ class PpicService {
     final key = productName.trim().toLowerCase();
     for (final item in snapshot.items.values) {
       if (item.name.toLowerCase() == key) return item;
+    }
+    for (final item in snapshot.items.values) {
+      if (item.code.toLowerCase() == key) return item;
+    }
+    return null;
+  }
+
+  InventoryItem? _itemByCatalogId(
+    BomSnapshot snapshot,
+    String catalogProductId,
+  ) {
+    for (final bom in snapshot.boms) {
+      if (bom.parentCatalogId == catalogProductId &&
+          bom.status == BomStatus.active) {
+        final parent = snapshot.item(bom.parentItemId);
+        if (parent != null) return parent;
+      }
     }
     return null;
   }

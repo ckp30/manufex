@@ -1970,7 +1970,8 @@ comment on function public.current_subscription_account_id() is
   'Subscription account for the signed-in floor employee. Used by tenant RLS policies.';
 
 -- Phase A/B read-only entitlement. Hardened forms also live in
--- supabase/subscription_entitlement.sql and supabase/subscription_lifecycle.sql.
+-- supabase/migrations/20251201000006_subscription_entitlement.sql and
+-- supabase/migrations/20251201000005_subscription_lifecycle.sql.
 drop policy if exists subscriptions_employee_read on public.subscriptions;
 create policy subscriptions_employee_read
   on public.subscriptions

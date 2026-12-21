@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/locale/app_language.dart';
@@ -11,13 +10,10 @@ import 'package:manufex/app/theme/app_theme.dart';
 import 'package:manufex/core/constants/app_constants.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/auth/presentation/pages/mobile_only_page.dart';
+import 'package:manufex/l10n/app_localizations.dart';
 
 class ManufexApp extends StatelessWidget {
-  const ManufexApp({
-    this.isWeb = kIsWeb,
-    this.platform,
-    super.key,
-  });
+  const ManufexApp({this.isWeb = kIsWeb, this.platform, super.key});
 
   final bool isWeb;
   final TargetPlatform? platform;
@@ -41,15 +37,11 @@ class ManufexApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             locale: language.locale,
-            supportedLocales: AppStrings.supportedLocales,
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) {
               return AppStringsHost(
-                strings: AppStrings(language.indonesian),
+                strings: AppStrings.fromBool(language.indonesian),
                 child: child ?? const SizedBox.shrink(),
               );
             },

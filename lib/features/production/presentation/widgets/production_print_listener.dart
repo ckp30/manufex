@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/core/printer/bluetooth_label_printer.dart';
+import 'package:manufex/features/auth/domain/entities/user_role.dart';
+import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/production/domain/entities/production_session.dart';
 import 'package:manufex/features/production/presentation/bloc/production_bloc.dart';
 import 'package:manufex/features/production/presentation/bloc/production_event.dart';
@@ -28,6 +30,12 @@ class _ProductionPrintListenerState extends State<ProductionPrintListener> {
   var _bannerToken = 0;
   final _sentBoxes = <String>{};
 
+  bool get _canUsePrinter {
+    final authState = context.read<AuthBloc>().state;
+    final role = authState is AuthAuthenticated ? authState.user.role : null;
+    return role != UserRole.waterSpider;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +46,15 @@ class _ProductionPrintListenerState extends State<ProductionPrintListener> {
         bloc.add(const ProductionStarted());
       } else {
         bloc.add(const ProductionFloorRefreshed());
+      }
+      if (_canUsePrinter) {
+        // Delay lets debug service attach before Android Bluetooth permission UI.
+        Future<void>.delayed(const Duration(seconds: 1), () {
+          if (!mounted) return;
+          context.read<ProductionBloc>().add(
+            const ProductionPrinterSyncRequested(),
+          );
+        });
       }
     });
   }
@@ -68,6 +85,7 @@ class _ProductionPrintListenerState extends State<ProductionPrintListener> {
   }
 
   void _print(BuildContext context, ProductionLabel label) {
+    if (!_canUsePrinter) return;
     if (!_sentBoxes.add(label.boxId)) return;
     final bloc = context.read<ProductionBloc>();
     unawaited(_send(label, bloc));

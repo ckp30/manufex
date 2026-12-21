@@ -14,7 +14,8 @@ List<SopStep> sopStepsFor(UserRole role) {
     UserRole.sales => const [
       SopStep(
         title: 'Entry Sales Order',
-        detail: 'Masukkan PO buyer: item, qty, target date, spesifikasi, alamat.',
+        detail:
+            'Masukkan PO buyer: item, qty, target date, spesifikasi, alamat.',
       ),
       SopStep(
         title: 'Pricing & credit check',
@@ -53,16 +54,8 @@ List<SopStep> sopStepsFor(UserRole role) {
         detail: 'Buka WO released dan tekan Start WO.',
       ),
       SopStep(
-        title: 'Issue material',
-        detail: 'Catat konsumsi bahan baku ke proses produksi.',
-      ),
-      SopStep(
         title: 'Input progress',
         detail: 'Scan hasil jadi (good product) tiap shift/jam.',
-      ),
-      SopStep(
-        title: 'Downtime & scrap',
-        detail: 'Catat henti mesin dan kuantitas scrap.',
       ),
       SopStep(
         title: 'Complete WO',
@@ -70,6 +63,17 @@ List<SopStep> sopStepsFor(UserRole role) {
             'WO tertutup otomatis saat target tercapai. Tombol Complete '
             'hanya aktif setelah target terpenuhi + konfirmasi.',
       ),
+    ],
+    UserRole.waterSpider => const [
+      SopStep(
+        title: 'Issue material',
+        detail: 'Catat konsumsi bahan baku ke proses produksi.',
+      ),
+      SopStep(
+        title: 'Downtime',
+        detail: 'Catat henti mesin / downtime saat proses berjalan.',
+      ),
+      SopStep(title: 'Scrap', detail: 'Catat kuantitas scrap/material rusak.'),
     ],
     UserRole.qualityControl => const [
       SopStep(
@@ -80,10 +84,7 @@ List<SopStep> sopStepsFor(UserRole role) {
         title: 'Input hasil',
         detail: 'Catat passed, rework, dan rejected.',
       ),
-      SopStep(
-        title: 'Quarantine',
-        detail: 'Kunci batch/lot yang gagal QC.',
-      ),
+      SopStep(title: 'Quarantine', detail: 'Kunci batch/lot yang gagal QC.'),
       SopStep(
         title: 'Release goods',
         detail: 'Lolos QC → Available for FG + CoA/label.',
@@ -116,10 +117,7 @@ List<SopStep> sopStepsFor(UserRole role) {
         title: 'Master data',
         detail: 'Kunci/perbarui BOM, katalog, dan aturan master.',
       ),
-      SopStep(
-        title: 'Audit log',
-        detail: 'Tinjau riwayat transaksi kritikal.',
-      ),
+      SopStep(title: 'Audit log', detail: 'Tinjau riwayat transaksi kritikal.'),
       SopStep(
         title: 'Maintenance',
         detail: 'Pastikan sync sehat dan data integer.',
@@ -130,10 +128,7 @@ List<SopStep> sopStepsFor(UserRole role) {
         title: 'Master bahan',
         detail: 'Kelola UoM, item inventory, dan stok on-hand.',
       ),
-      SopStep(
-        title: 'BOM aktif',
-        detail: 'Jaga formula BOM untuk MRP PPIC.',
-      ),
+      SopStep(title: 'BOM aktif', detail: 'Jaga formula BOM untuk MRP PPIC.'),
     ],
   };
 }
@@ -155,9 +150,8 @@ class SopChecklistCard extends StatelessWidget {
           children: [
             Text(
               'SOP · ${role.displayLabel}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
             for (var i = 0; i < steps.length; i++) ...[

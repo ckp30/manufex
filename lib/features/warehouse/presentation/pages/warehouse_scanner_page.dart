@@ -19,7 +19,8 @@ class WarehouseScannerPage extends StatefulWidget {
 class _WarehouseScannerPageState extends State<WarehouseScannerPage> {
   late final MobileScannerController _scanner = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
-    detectionTimeoutMs: 250,
+    detectionTimeoutMs: 500,
+    formats: const [BarcodeFormat.qrCode],
   );
   var _handled = false;
 
@@ -106,7 +107,13 @@ class _WarehouseScannerPageState extends State<WarehouseScannerPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 48),
+                  IconButton(
+                    onPressed: () => _scanner.toggleTorch(),
+                    icon: const Icon(
+                      Icons.flash_on_rounded,
+                      color: AppColors.text,
+                    ),
+                  ),
                 ],
               ),
             ),

@@ -102,6 +102,14 @@ class QcInspectionService {
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
+  List<ProductionBoxModel> observationQueue() {
+    return _boxes
+        .getAll()
+        .where((box) => box.currentStatus == ProductionBoxStatus.observation)
+        .toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
   List<QcInspection> inspections({String? boxId}) {
     final rows = _store
         .readAll(SopStoreKeys.qcInspections)
@@ -110,6 +118,125 @@ class QcInspectionService {
         .toList();
     rows.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return rows;
+  }
+
+  Future<Map<String, dynamic>> flagForObservation({
+    required String boxId,
+    required String reason,
+    String actorRole = 'quality_control',
+  }) async {
+    final box = _boxes.getById(boxId);
+    if (box == null) {
+      throw const NotFoundException('Production box not found.');
+    }
+    ProductionBoxRules.ensureCanObserve(box.currentStatus);
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw const CacheException('Observation reason is required.');
+    }
+    final now = _clock();
+    await _boxes.markObservation(box.id, at: now);
+    final record = <String, dynamic>{
+      'id': _uuid.v4(),
+      'box_id': boxId,
+      'box_number': box.boxNumber,
+      'unique_code': box.uniqueCode,
+      'work_order_id': box.workOrderId,
+      'product_qty': box.contentCounter,
+      'reason': trimmed,
+      'actor_role': actorRole,
+      'status': 'observation',
+      'created_at': now.toIso8601String(),
+      'updated_at': now.toIso8601String(),
+    };
+    await _store.upsert(SopStoreKeys.qcObservations, record, idField: 'id');
+    await _audit.record(
+      action: 'qc.observe',
+      entityType: 'production_box',
+      entityId: boxId,
+      actorRole: actorRole,
+      summary: 'Observation for ${box.uniqueCode}: $trimmed',
+    );
+    return record;
+  }
+
+  Future<Map<String, dynamic>> recordDisposition({
+    required String boxId,
+    required int okQty,
+    required int reworkQty,
+    required int rejectQty,
+    String note = '',
+    String actorRole = 'quality_control',
+  }) async {
+    final box = _boxes.getById(boxId);
+    if (box == null) {
+      throw const NotFoundException('Production box not found.');
+    }
+    ProductionBoxRules.ensureCanDispose(box.currentStatus);
+    if (okQty < 0 || reworkQty < 0 || rejectQty < 0) {
+      throw const CacheException('Disposition quantities cannot be negative.');
+    }
+    final total = okQty + reworkQty + rejectQty;
+    if (total != box.contentCounter) {
+      throw CacheException(
+        'Disposition total must match box quantity (${box.contentCounter}).',
+      );
+    }
+    final now = _clock();
+    final disposition = <String, dynamic>{
+      'id': _uuid.v4(),
+      'box_id': boxId,
+      'box_number': box.boxNumber,
+      'unique_code': box.uniqueCode,
+      'work_order_id': box.workOrderId,
+      'product_name': '',
+      'ok_qty': okQty,
+      'rework_qty': reworkQty,
+      'reject_qty': rejectQty,
+      'total_qty': box.contentCounter,
+      'note': note.trim(),
+      'actor_role': actorRole,
+      'status': 'dispositioned',
+      'created_at': now.toIso8601String(),
+      'updated_at': now.toIso8601String(),
+    };
+    await _store.upsert(
+      SopStoreKeys.qcObservations,
+      disposition,
+      idField: 'id',
+    );
+
+    // Create repack/repair tasks approved by QC. Operator executes seal/repack.
+    Future<void> addTask(String type, int qty, String status) async {
+      if (qty <= 0) return;
+      await _store.upsert(SopStoreKeys.repackTasks, {
+        'id': _uuid.v4(),
+        'source_box_id': boxId,
+        'source_unique_code': box.uniqueCode,
+        'work_order_id': box.workOrderId,
+        'type': type,
+        'qty': qty,
+        'status': status,
+        'approved_by_role': actorRole,
+        'created_at': now.toIso8601String(),
+        'updated_at': now.toIso8601String(),
+      }, idField: 'id');
+    }
+
+    await addTask('repack_ok', okQty, 'approved_waiting_repack');
+    await addTask('repair', reworkQty, 'approved_waiting_repair');
+    await addTask('reject', rejectQty, 'rejected');
+
+    await _boxes.markDispositioned(box.id, at: now);
+    await _audit.record(
+      action: 'qc.disposition',
+      entityType: 'production_box',
+      entityId: boxId,
+      actorRole: actorRole,
+      summary:
+          'Disposition ${box.uniqueCode}: ok=$okQty rework=$reworkQty reject=$rejectQty',
+    );
+    return disposition;
   }
 
   Future<QcInspection> recordInspection({

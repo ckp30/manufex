@@ -6,9 +6,10 @@ Untuk aturan arsitektur/sync, lihat juga `docs/architecture-rules.md` dan
 
 ## Prinsip
 
-- File SQL di folder ini **diurutkan berdasarkan tujuan/dependensi**, bukan
-  timestamp alfabet.
-- Jangan jalankan file SQL secara alfabet.
+- SQL kanonik ada di `supabase/migrations/` dengan nama timestamp berurutan
+  (`YYYYMMDDHHMMSS_<name>.sql`) agar urutan apply eksplisit dan kompatibel
+  dengan Supabase CLI.
+- Jangan jalankan file SQL secara alfabet acak di luar urutan migrasi.
 - SQL bersifat **idempotent** (aman di-rerun) kecuali disebut lain; tetap
   terapkan lewat alur migrasi/review normal, bukan copy-paste acak di produksi.
 - Akses floor table bersifat **tenant-scoped** (`subscription_account_id`).
@@ -40,25 +41,25 @@ test -f gemini.env.json && echo gemini.env.json:OK
 
 ## Urutan Apply SQL (wajib)
 
-Terapkan berurutan:
+Terapkan berurutan (sumber kanonik: `supabase/migrations/`):
 
 | Urutan | File | Tujuan | Catatan |
 |---:|---|---|---|
-| 1 | `schema.sql` | Skema dasar (tabel floor/master, extension, baseline) | Fondasi semua file lain. |
-| 2 | `tenant_rls.sql` | RLS tenant per `subscription_account_id` | Butuh schema. Mendefinisikan `current_subscription_account_id()`. |
-| 3 | `tenant_role_rls.sql` | Policy tulis berbasis `employees.role` | Jalankan setelah `tenant_rls.sql`. |
-| 4 | `sync_hardening.sql` | Audit log, guard idempotency/conflict, hardening sync | Jalankan setelah schema + tenant RLS/role RLS. |
-| 5 | `subscription_lifecycle.sql` | Field/status lifecycle subscription | Idempotent; tambah kolom/constraint lifecycle. |
-| 6 | `subscription_entitlement.sql` | RPC/check entitlement read-only | Jalankan setelah lifecycle (akses/grace bergantung field lifecycle). |
-| 7 | `server_time_sync.sql` | `updated_at` server-authoritative untuk tabel floor | Jalankan setelah hardening; pastikan client reconcile `updated_at` server. |
+| 1 | `supabase/migrations/20251201000001_schema.sql` | Skema dasar (tabel floor/master, extension, baseline) | Fondasi semua file lain. |
+| 2 | `supabase/migrations/20251201000002_tenant_rls.sql` | RLS tenant per `subscription_account_id` | Butuh schema. Mendefinisikan `current_subscription_account_id()`. |
+| 3 | `supabase/migrations/20251201000003_tenant_role_rls.sql` | Policy tulis berbasis `employees.role` | Jalankan setelah `tenant_rls.sql`. |
+| 4 | `supabase/migrations/20251201000004_sync_hardening.sql` | Audit log, guard idempotency/conflict, hardening sync | Jalankan setelah schema + tenant RLS/role RLS. |
+| 5 | `supabase/migrations/20251201000005_subscription_lifecycle.sql` | Field/status lifecycle subscription | Idempotent; tambah kolom/constraint lifecycle. |
+| 6 | `supabase/migrations/20251201000006_subscription_entitlement.sql` | RPC/check entitlement read-only | Jalankan setelah lifecycle (akses/grace bergantung field lifecycle). |
+| 7 | `supabase/migrations/20251201000007_server_time_sync.sql` | `updated_at` server-authoritative untuk tabel floor | Jalankan setelah hardening; pastikan client reconcile `updated_at` server. |
 
 Catatan dependency:
 
-- `schema.sql` dulu.
-- `tenant_role_rls.sql` setelah `tenant_rls.sql`.
-- `sync_hardening.sql` setelah RLS tenant/role.
-- `subscription_entitlement.sql` setelah `subscription_lifecycle.sql`.
-- `server_time_sync.sql` terakhir (mengubah kontrak timestamp; client sudah harus siap reconcile).
+- `20251201000001_schema.sql` dulu.
+- `20251201000003_tenant_role_rls.sql` setelah `20251201000002_tenant_rls.sql`.
+- `20251201000004_sync_hardening.sql` setelah RLS tenant/role.
+- `20251201000006_subscription_entitlement.sql` setelah `20251201000005_subscription_lifecycle.sql`.
+- `20251201000007_server_time_sync.sql` terakhir (mengubah kontrak timestamp; client sudah harus siap reconcile).
 
 ## Cara Apply
 
@@ -79,9 +80,11 @@ supabase projects list
 # supabase link --project-ref <PROJECT_REF>
 ```
 
-Repo ini saat ini menyimpan SQL purpose-based (bukan timestamp migration
-folder). Jika memakai CLI, tetap jalankan isi SQL sesuai urutan di atas.
-Jangan menyalin ke `supabase/migrations/` dengan nama alfabet acak.
+SQL sudah disimpan sebagai migration berurutan di `supabase/migrations/`.
+Jika memakai Supabase CLI, apply mengikuti urutan timestamp tersebut (jangan
+mengganti nama/urutan file yang sudah pernah diterapkan). Untuk project yang
+sudah memiliki state manual, pastikan riwayat migrasi sinkron sebelum
+menjalankan `supabase db push`.
 
 ### Verifikasi pasca-apply
 
@@ -199,7 +202,8 @@ catat perubahan di changelog internal.
 
 ## Batasan yang sengaja
 
-- Tidak ada folder timestamp migration di repo ini saat ini; jangan membuatnya
-  tanpa menyepakati konvensi tim.
-- Jangan rename file SQL existing tanpa update runbook + referensi.
+- Folder `supabase/migrations/` adalah sumber kanonik; jangan rename/reorder
+  file migrasi yang sudah pernah diterapkan.
+- Tambah perubahan schema baru sebagai file migrasi baru (timestamp berikutnya),
+  bukan dengan mengedit riwayat migrasi yang sudah dipakai di environment.
 - Jangan jalankan SQL destruktif (drop/truncate) untuk "membersihkan" data.

@@ -222,7 +222,10 @@ class MemoryRemote implements RemoteTableApi {
   }
 
   @override
-  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row) async {
+  Future<Map<String, dynamic>?> upsert(
+    String table,
+    Map<String, dynamic> row,
+  ) async {
     if (failUpserts) throw Exception('offline');
     final stored = Map<String, dynamic>.from(row);
     stored['updated_at'] ??= DateTime.now().toUtc().toIso8601String();

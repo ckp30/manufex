@@ -1,6 +1,6 @@
 import 'package:manufex/features/billing/domain/pricing_plan.dart';
 
-/// Prices match `pricing_plans` in supabase/schema.sql.
+/// Prices match `pricing_plans` in supabase/migrations/20251201000001_schema.sql.
 /// Copy follows the app language. The database stores the Indonesian catalog.
 List<PricingPlan> standardPlans({required bool indonesian}) {
   return [

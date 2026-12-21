@@ -15,43 +15,46 @@ import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_lo
 import 'package:manufex/features/warehouse/data/models/warehouse_inbound_model.dart';
 
 void main() {
-  test('loadPreferRemote returns remote snapshot when online with tenant', () async {
-    final remoteSnap = buildProductionTrackingSnapshot(
-      now: DateTime.utc(2026, 3, 1),
-      orders: [
-        TrackingOrderInput(
-          id: 'r1',
-          orderKey: 'WO-R',
-          woNumber: 'WO-R',
-          productName: 'Remote product',
-          targetQuantity: 5,
-          status: WorkOrderStatus.open,
-          createdAt: DateTime.utc(2026, 3, 1),
+  test(
+    'loadPreferRemote returns remote snapshot when online with tenant',
+    () async {
+      final remoteSnap = buildProductionTrackingSnapshot(
+        now: DateTime.utc(2026, 3, 1),
+        orders: [
+          TrackingOrderInput(
+            id: 'r1',
+            orderKey: 'WO-R',
+            woNumber: 'WO-R',
+            productName: 'Remote product',
+            targetQuantity: 5,
+            status: WorkOrderStatus.open,
+            createdAt: DateTime.utc(2026, 3, 1),
+          ),
+        ],
+        boxes: const [],
+        rejects: const [],
+        warehouseReceivedUnits: 0,
+      );
+
+      final service = ProductionTrackingService(
+        workOrders: _EmptyOrders(),
+        boxes: _EmptyBoxes(),
+        rejectScans: _EmptyRejects(),
+        inbounds: _EmptyInbounds(),
+        tenant: TenantContext(
+          hasSession: () => true,
+          resolveAccountId: () async => 'acct-1',
         ),
-      ],
-      boxes: const [],
-      rejects: const [],
-      warehouseReceivedUnits: 0,
-    );
+        fetchRemote: (_) async => remoteSnap,
+        isOnline: () async => true,
+        clock: () => DateTime.utc(2026, 3, 1),
+      );
 
-    final service = ProductionTrackingService(
-      workOrders: _EmptyOrders(),
-      boxes: _EmptyBoxes(),
-      rejectScans: _EmptyRejects(),
-      inbounds: _EmptyInbounds(),
-      tenant: TenantContext(
-        hasSession: () => true,
-        resolveAccountId: () async => 'acct-1',
-      ),
-      fetchRemote: (_) async => remoteSnap,
-      isOnline: () async => true,
-      clock: () => DateTime.utc(2026, 3, 1),
-    );
-
-    final snap = await service.loadPreferRemote();
-    expect(snap.orders, hasLength(1));
-    expect(snap.orders.first.woNumber, 'WO-R');
-  });
+      final snap = await service.loadPreferRemote();
+      expect(snap.orders, hasLength(1));
+      expect(snap.orders.first.woNumber, 'WO-R');
+    },
+  );
 
   test('loadPreferRemote falls back to local when offline', () async {
     var remoteCalled = false;

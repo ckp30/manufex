@@ -8,6 +8,8 @@ import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
+import 'package:manufex/app/widgets/role_page_guide.dart';
+import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
 import 'package:manufex/features/warehouse/data/datasources/warehouse_inbound_local_service.dart';
@@ -30,6 +32,9 @@ class WarehousePage extends StatefulWidget {
 class _WarehousePageState extends State<WarehousePage> {
   final _receipts = sl<WarehouseReceiptService>();
   final _stock = sl<WarehouseStockService>();
+  final _guideStockKey = GlobalKey();
+  final _guideActionKey = GlobalKey();
+  final _guideLogisticsKey = GlobalKey();
   late final List<StreamSubscription<dynamic>> _changes;
   late StockSnapshot _snapshot = _stock.snapshot();
   late List<WarehouseManifest> _rows = _receipts.receipts();
@@ -98,26 +103,62 @@ class _WarehousePageState extends State<WarehousePage> {
     return MeshBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: Text(text.warehouse),
-        actions: const [ProfileAppBarAction()],
-      ),
-      body: ListView(
+        appBar: AppBar(
+          title: Text(text.warehouse),
+          actions: const [ProfileAppBarAction()],
+        ),
+        body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-        children: [
-            _StockCard(snapshot: _snapshot, text: text),
+          children: [
+            RolePageGuide(
+              role: UserRole.warehouseStaff,
+              route: AppRoutes.warehouse,
+              steps: [
+                CoachmarkStep(
+                  title: text.indonesian ? 'Stok gudang' : 'Warehouse stock',
+                  body: text.indonesian
+                      ? 'Pantau ringkasan stok inbound/tersedia di sini.'
+                      : 'Monitor inbound/available stock summary here.',
+                  key: _guideStockKey,
+                ),
+                CoachmarkStep(
+                  title: text.indonesian ? 'Scan & aksi' : 'Scan & actions',
+                  body: text.indonesian
+                      ? 'Scan inbound, buat outbound, atau catat retur buyer.'
+                      : 'Scan inbound, create outbound, or record buyer return.',
+                  key: _guideActionKey,
+                ),
+                CoachmarkStep(
+                  title: text.indonesian ? 'Logistik' : 'Logistics',
+                  body: text.indonesian
+                      ? 'Gunakan panel logistik untuk proses pengiriman/aksi lanjutan.'
+                      : 'Use logistics panel for shipping/follow-up actions.',
+                  key: _guideLogisticsKey,
+                ),
+              ],
+            ),
+            Container(
+              key: _guideStockKey,
+              child: _StockCard(snapshot: _snapshot, text: text),
+            ),
             const SizedBox(height: 16),
-            _ActionCard(
-              text: text,
-              onScan: () => context.push(AppRoutes.warehouseScan),
-              onOutbound: () => context.push(AppRoutes.warehouseOutbound),
-              onReturn: _recordReturn,
+            Container(
+              key: _guideActionKey,
+              child: _ActionCard(
+                text: text,
+                onScan: () => context.push(AppRoutes.warehouseScan),
+                onOutbound: () => context.push(AppRoutes.warehouseOutbound),
+                onReturn: _recordReturn,
+              ),
             ),
             const SizedBox(height: 16),
             WarehouseSearchPanel(stock: _stock),
             if (sl.isRegistered<WarehouseLogisticsService>()) ...[
               const SizedBox(height: 22),
-              const WarehouseLogisticsPanel(),
+              Container(
+                key: _guideLogisticsKey,
+                child: const WarehouseLogisticsPanel(),
+              ),
             ],
             const SizedBox(height: 22),
             _SectionTitle(title: text.inbound, count: checks.length),
@@ -336,8 +377,8 @@ class _SectionTitle extends StatelessWidget {
         const Spacer(),
         Text(
           '$count',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+          style: const TextStyle(
+            color: AppColors.textMuted,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -393,9 +434,9 @@ class _InfoCard extends StatelessWidget {
                     color: badgeColor,
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
+                  ),
                 ),
-              ),
-            ],
+              ],
             ),
           ),
         ],

@@ -20,9 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('tracking snapshot aggregates floor, QC, and warehouse KPIs', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'manufex_tracking',
-    );
+    final directory = await Directory.systemTemp.createTemp('manufex_tracking');
     Hive.init(directory.path);
     registerHiveAdapters();
     await Hive.openBox<WorkOrderModel>(HiveBoxes.workOrders);

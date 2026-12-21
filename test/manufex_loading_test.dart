@@ -33,9 +33,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(
-            child: ManufexLoading(size: ManufexLoadingSize.compact),
-          ),
+          body: Center(child: ManufexLoading(size: ManufexLoadingSize.compact)),
         ),
       ),
     );

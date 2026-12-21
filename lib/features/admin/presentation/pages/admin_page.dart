@@ -6,6 +6,9 @@ import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/locale/app_strings.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
+import 'package:manufex/app/widgets/role_page_guide.dart';
+import 'package:manufex/app/router/routes.dart';
+import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:manufex/core/error/exceptions.dart';
 import 'package:manufex/core/supabase/supabase_crud_sync.dart';
 import 'package:manufex/features/admin/presentation/widgets/admin_catalog_panel.dart';
@@ -17,6 +20,7 @@ import 'package:manufex/features/admin/presentation/widgets/admin_work_order_pan
 import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
+import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/presentation/bom_admin_section.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/models/reject_scan_model.dart';
@@ -63,6 +67,8 @@ class _AdminPageState extends State<AdminPage> {
   var _section = AdminSection.workOrders;
   var _reloadTick = 0;
   late final List<StreamSubscription<dynamic>> _changes;
+  final _sectionKey = GlobalKey();
+  final _addKey = GlobalKey();
 
   @override
   void initState() {
@@ -72,6 +78,8 @@ class _AdminPageState extends State<AdminPage> {
       sl<ProductionBoxLocalService>().watch().listen((_) => _reload()),
       sl<WorkOrderLocalService>().watch().listen((_) => _reload()),
       sl<RejectScanLocalService>().watch().listen((_) => _reload()),
+      if (sl.isRegistered<BomDirectory>())
+        sl<BomDirectory>().changes.listen((_) => _reload()),
     ];
     unawaited(_refresh());
   }
@@ -168,6 +176,7 @@ class _AdminPageState extends State<AdminPage> {
         ),
         floatingActionButton: _section == AdminSection.catalog
             ? FloatingActionButton.extended(
+                key: _addKey,
                 onPressed: () => _edit(),
                 icon: const Icon(Icons.add),
                 label: Text(text.addProduct),
@@ -180,6 +189,27 @@ class _AdminPageState extends State<AdminPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
+              RolePageGuide(
+                role: UserRole.admin,
+                route: AppRoutes.catalog,
+                steps: [
+                  CoachmarkStep(
+                    title: 'Pilih section',
+                    body: 'Pilih area kerja admin: produk, WO, stok, dll.',
+                    key: _sectionKey,
+                  ),
+                  CoachmarkStep(
+                    title: 'Kelola data',
+                    body: 'Tambah/edit master produk/barcode dan data pendukung sesuai section.',
+                    key: _addKey,
+                    onActivate: () async {
+                      if (_section != AdminSection.catalog) {
+                        setState(() => _section = AdminSection.catalog);
+                      }
+                    },
+                  ),
+                ],
+              ),
               BlocBuilder<AuthBloc, AuthState>(
                 builder: (context, state) {
                   final user = state is AuthAuthenticated ? state.user : null;
@@ -228,9 +258,12 @@ class _AdminPageState extends State<AdminPage> {
                 },
               ),
               const SizedBox(height: 16),
-              _SectionBar(
-                selected: _section,
-                onSelected: (section) => setState(() => _section = section),
+              KeyedSubtree(
+                key: _sectionKey,
+                child: _SectionBar(
+                  selected: _section,
+                  onSelected: (section) => setState(() => _section = section),
+                ),
               ),
               const SizedBox(height: 16),
               switch (_section) {
@@ -257,9 +290,10 @@ class _AdminPageState extends State<AdminPage> {
                   ],
                 ),
                 AdminSection.label => const AdminLabelTemplatePanel(),
-                AdminSection.audit => sl.isRegistered<AuditLogService>()
-                    ? const AdminAuditPanel()
-                    : const SizedBox.shrink(),
+                AdminSection.audit =>
+                  sl.isRegistered<AuditLogService>()
+                      ? const AdminAuditPanel()
+                      : const SizedBox.shrink(),
               },
             ],
           ),

@@ -9,8 +9,11 @@ import 'package:manufex/app/router/route_guards.dart';
 import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
-import 'package:manufex/features/auth/domain/entities/user.dart';
+import 'package:manufex/app/widgets/role_page_guide.dart';
 import 'package:manufex/features/auth/domain/entities/user_role.dart';
+import 'package:manufex/core/update/app_update_prompt.dart';
+import 'package:manufex/core/update/app_update_service.dart';
+import 'package:manufex/features/auth/domain/entities/user.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
@@ -62,6 +65,12 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
       ),
     ];
     unawaited(_reload());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        checkAndPromptAppUpdate(context, service: sl<AppUpdateService>()),
+      );
+    });
   }
 
   @override
@@ -114,49 +123,54 @@ class _TrackingDashboardPageState extends State<TrackingDashboardPage> {
           child: _RefreshShaderMask(
             active: _refreshing,
             child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-            children: [
-              _WelcomeBanner(user: user, text: text),
-              const SizedBox(height: 16),
-              _DailyProgressCard(snapshot: _snapshot, text: text),
-              const SizedBox(height: 12),
-              _KpiGrid(snapshot: _snapshot, text: text, role: user?.role),
-              if (user?.role != null) ...[
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              children: [
+                _WelcomeBanner(user: user, text: text),
+                const SizedBox(height: 12),
+                RolePageGuide(
+                  role: user?.role ?? UserRole.admin,
+                  route: AppRoutes.dashboard,
+                ),
                 const SizedBox(height: 16),
-                SopChecklistCard(role: user!.role),
-              ],
-              const SizedBox(height: 16),
-              if (user != null) ...[
-                _WorkspaceCta(role: user.role, text: text),
-                const SizedBox(height: 18),
-              ],
-              _SectionHeader(
-                title: text.workOrderProgress,
-                count: _snapshot.orders.length,
-              ),
-              const SizedBox(height: 10),
-              if (_snapshot.orders.isEmpty)
-                _EmptyNote(text.noWorkOrdersYet)
-              else
-                for (final order in _snapshot.orders) ...[
-                  _WorkOrderTile(order: order, text: text),
-                  const SizedBox(height: 8),
+                _DailyProgressCard(snapshot: _snapshot, text: text),
+                const SizedBox(height: 12),
+                _KpiGrid(snapshot: _snapshot, text: text, role: user?.role),
+                if (user?.role != null) ...[
+                  const SizedBox(height: 16),
+                  SopChecklistCard(role: user!.role),
                 ],
-              const SizedBox(height: 14),
-              _SectionHeader(
-                title: text.recentBoxes,
-                count: _snapshot.recentBoxes.length,
-              ),
-              const SizedBox(height: 10),
-              if (_snapshot.recentBoxes.isEmpty)
-                _EmptyNote(text.noBoxContents)
-              else
-                for (final box in _snapshot.recentBoxes) ...[
-                  _RecentBoxTile(box: box, text: text),
-                  const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                if (user != null) ...[
+                  _WorkspaceCta(role: user.role, text: text),
+                  const SizedBox(height: 18),
                 ],
-            ],
+                _SectionHeader(
+                  title: text.workOrderProgress,
+                  count: _snapshot.orders.length,
+                ),
+                const SizedBox(height: 10),
+                if (_snapshot.orders.isEmpty)
+                  _EmptyNote(text.noWorkOrdersYet)
+                else
+                  for (final order in _snapshot.orders) ...[
+                    _WorkOrderTile(order: order, text: text),
+                    const SizedBox(height: 8),
+                  ],
+                const SizedBox(height: 14),
+                _SectionHeader(
+                  title: text.recentBoxes,
+                  count: _snapshot.recentBoxes.length,
+                ),
+                const SizedBox(height: 10),
+                if (_snapshot.recentBoxes.isEmpty)
+                  _EmptyNote(text.noBoxContents)
+                else
+                  for (final box in _snapshot.recentBoxes) ...[
+                    _RecentBoxTile(box: box, text: text),
+                    const SizedBox(height: 8),
+                  ],
+              ],
             ),
           ),
         ),
@@ -372,10 +386,7 @@ class _WelcomeBanner extends StatelessWidget {
               color: AppColors.mint.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(
-              Icons.insights_rounded,
-              color: AppColors.mint,
-            ),
+            child: const Icon(Icons.insights_rounded, color: AppColors.mint),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -667,6 +678,7 @@ class _WorkspaceCta extends StatelessWidget {
   IconData _workspaceIcon(UserRole role) {
     return switch (role) {
       UserRole.operator => Icons.precision_manufacturing_rounded,
+      UserRole.waterSpider => Icons.local_shipping_rounded,
       UserRole.warehouseStaff => Icons.warehouse_rounded,
       UserRole.qualityControl => Icons.verified_rounded,
       UserRole.admin => Icons.admin_panel_settings_rounded,
@@ -878,12 +890,22 @@ class _RecentBoxTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                _DetailRow(label: 'Status box', value: statusText, valueColor: statusColor),
-                _DetailRow(label: 'Status proses', value: isClosed ? 'Closed' : 'Open'),
+                _DetailRow(
+                  label: 'Status box',
+                  value: statusText,
+                  valueColor: statusColor,
+                ),
+                _DetailRow(
+                  label: 'Status proses',
+                  value: isClosed ? 'Closed' : 'Open',
+                ),
                 _DetailRow(label: 'WO', value: box.woNumber),
                 _DetailRow(label: 'Produk', value: box.productName),
                 _DetailRow(label: 'Jumlah', value: '${box.quantity} pcs'),
-                _DetailRow(label: 'Update terakhir', value: text.stamp(box.updatedAt)),
+                _DetailRow(
+                  label: 'Update terakhir',
+                  value: text.stamp(box.updatedAt),
+                ),
                 _DetailRow(label: 'Box ID', value: box.boxId),
               ],
             ),
@@ -939,7 +961,9 @@ class _RecentBoxTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: isClosed ? AppColors.textMuted : AppColors.text,
+                              color: isClosed
+                                  ? AppColors.textMuted
+                                  : AppColors.text,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -967,7 +991,10 @@ class _RecentBoxTile extends StatelessWidget {
                 children: [
                   Text(
                     text.stamp(box.updatedAt),
-                    style: const TextStyle(color: AppColors.textFaint, fontSize: 11),
+                    style: const TextStyle(
+                      color: AppColors.textFaint,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Icon(
@@ -1019,11 +1046,7 @@ class _BoxStateBadge extends StatelessWidget {
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _DetailRow({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;
@@ -1075,10 +1098,7 @@ class _EmptyNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white10),
       ),
-      child: Text(
-        message,
-        style: const TextStyle(color: AppColors.textMuted),
-      ),
+      child: Text(message, style: const TextStyle(color: AppColors.textMuted)),
     );
   }
 }

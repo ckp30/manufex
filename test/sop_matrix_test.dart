@@ -18,10 +18,7 @@ void main() {
     expect(WorkOrderStatus.open.canStart, isTrue);
     expect(WorkOrderStatus.inProgress.isFloorReady, isTrue);
     expect(WorkOrderStatus.pendingPlanning.isFloorReady, isFalse);
-    expect(
-      WorkOrderStatus.fromStorage('released'),
-      WorkOrderStatus.released,
-    );
+    expect(WorkOrderStatus.fromStorage('released'), WorkOrderStatus.released);
   });
 
   test('production box warehouse receivable rules', () {

@@ -299,13 +299,60 @@ class BomDirectory {
     await _items.deleteById(id);
   }
 
+  Future<InventoryItem> consumeStock({
+    required String itemId,
+    required double quantity,
+  }) async {
+    if (quantity <= 0) {
+      throw const CacheException('Quantity must be greater than 0.');
+    }
+    final current = _items.getById(itemId);
+    if (current == null) {
+      throw const CacheException('Bahan inventory tidak ditemukan.');
+    }
+    final currentEntity = current.toEntity();
+    final requested = ScaledQuantity.tryParse(
+      quantity == quantity.roundToDouble()
+          ? quantity.toStringAsFixed(0)
+          : quantity.toString(),
+    );
+    if (requested == null || requested.isNegative) {
+      throw const CacheException('Jumlah tidak valid.');
+    }
+    final available = currentEntity.stock;
+    if (available.compareTo(requested) < 0) {
+      throw CacheException(
+        'Stok ${currentEntity.name} tidak cukup. '
+        'Tersedia ${available.format()} ${_unitCode(currentEntity.baseUomId)}, '
+        'diminta ${requested.format()}.',
+      );
+    }
+    final remaining = available - requested;
+    final updated = current.copyWith(
+      stockUnits: remaining.units,
+      updatedAt: _clock(),
+    );
+    await _items.put(updated);
+    final sync = _sync;
+    if (sync != null) unawaited(sync.sync());
+    return updated.toEntity();
+  }
+
+  String _unitCode(String unitId) {
+    final unit = _units.getById(unitId);
+    return unit?.code ?? '';
+  }
+
   List<BomIssue> inspectBom(BomInput input) {
     final current = input.id == null ? null : _boms.getById(input.id!);
     if (current != null && current.toEntity().isLocked) {
       return const [BomIssue('locked')];
     }
     final recipe = assemble(input, current: current?.toEntity());
-    return BomRules.bom(recipe: recipe, snapshot: snapshot(replace: recipe));
+    return BomRules.bom(
+      recipe: recipe,
+      snapshot: snapshot(replace: recipe),
+    );
   }
 
   Future<BillOfMaterials> saveBom(BomInput input) async {
@@ -497,7 +544,10 @@ class BomDirectory {
 
   String nextItemCode(ManufacturingSector sector, ItemKind kind) {
     final prefix = '${sectorPrefix(sector)}-${kindPrefix(kind)}-';
-    return _format(prefix, _nextSerial(items().map((item) => item.code), prefix));
+    return _format(
+      prefix,
+      _nextSerial(items().map((item) => item.code), prefix),
+    );
   }
 
   Future<void> recordDemandNote(String id, String notes) async {
@@ -521,7 +571,10 @@ class BomDirectory {
             ItemKind.semiFinished => 'BOM-SA-',
             _ => 'BOM-',
           };
-    return _format(prefix, _nextSerial(boms().map((recipe) => recipe.code), prefix));
+    return _format(
+      prefix,
+      _nextSerial(boms().map((recipe) => recipe.code), prefix),
+    );
   }
 
   String nextVersion(String parentKey) {
@@ -555,7 +608,10 @@ class BomDirectory {
   }
 
   static int _nextSerial(Iterable<String> codes, String prefix) {
-    final pattern = RegExp('^${RegExp.escape(prefix)}(\\d+)\$', caseSensitive: false);
+    final pattern = RegExp(
+      '^${RegExp.escape(prefix)}(\\d+)\$',
+      caseSensitive: false,
+    );
     var maxSerial = 0;
     for (final code in codes) {
       final match = pattern.firstMatch(code.trim());
@@ -571,11 +627,7 @@ class BomDirectory {
 
   static List<int>? _versionParts(String version) {
     if (!BomRules.versionPattern.hasMatch(version.trim())) return null;
-    return version
-        .trim()
-        .split('.')
-        .map(int.parse)
-        .toList(growable: false);
+    return version.trim().split('.').map(int.parse).toList(growable: false);
   }
 
   static bool _versionGreater(List<int> left, List<int> right) {

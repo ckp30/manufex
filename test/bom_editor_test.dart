@@ -69,66 +69,75 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  testWidgets('a recipe line shows the gross need for the production quantity', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        builder: (context, child) {
-          return AppStringsHost(
-            strings: const AppStrings(true),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
-        home: BomEditorPage(
-          directory: directory,
-          field: CompanyFieldStore(initial: ManufacturingSector.garment),
-          catalogProducts: [
-            CatalogProduct(
-              id: 'cat-shoe',
-              name: 'Sepatu',
-              barcode: 'SHOE',
-              isRegistered: true,
-              createdAt: DateTime.utc(2026, 10, 25),
-              updatedAt: DateTime.utc(2026, 10, 25),
-            ),
-          ],
+  testWidgets(
+    'a recipe line shows the gross need for the production quantity',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) {
+            return AppStringsHost(
+              strings: AppStrings.fromBool(true),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: BomEditorPage(
+            directory: directory,
+            field: CompanyFieldStore(initial: ManufacturingSector.garment),
+            catalogProducts: [
+              CatalogProduct(
+                id: 'cat-shoe',
+                name: 'Sepatu',
+                barcode: 'SHOE',
+                isRegistered: true,
+                createdAt: DateTime.utc(2026, 10, 25),
+                updatedAt: DateTime.utc(2026, 10, 25),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Pilih produk katalog'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sepatu · SHOE'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Susut pola'), findsOneWidget);
+      await tester.tap(find.text('Pilih produk katalog'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sepatu · SHOE'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Susut pola'), findsOneWidget);
 
-    final scrollable = find.byType(Scrollable).first;
-    await _reveal(tester, find.text('Pilih bahan'), scrollable);
-    await tester.tap(find.text('Pilih bahan'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('SOL · Sol').last);
-    await tester.pumpAndSettle();
+      final scrollable = find.byType(Scrollable).first;
+      await _reveal(tester, find.text('Pilih bahan'), scrollable);
+      await tester.tap(find.text('Pilih bahan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SOL · Sol').last);
+      await tester.pumpAndSettle();
 
-    await _reveal(tester, find.byKey(const Key('bom-line-qty')), scrollable);
-    await tester.enterText(find.byKey(const Key('bom-line-qty')), '2');
-    await _reveal(tester, find.byKey(const Key('bom-line-scrap')), scrollable);
-    await tester.enterText(find.byKey(const Key('bom-line-scrap')), '5');
-    await _reveal(tester, find.byKey(const Key('bom-add-line')), scrollable);
-    await tester.tap(find.byKey(const Key('bom-add-line')));
-    await tester.pumpAndSettle();
+      await _reveal(tester, find.byKey(const Key('bom-line-qty')), scrollable);
+      await tester.enterText(find.byKey(const Key('bom-line-qty')), '2');
+      await _reveal(
+        tester,
+        find.byKey(const Key('bom-line-scrap')),
+        scrollable,
+      );
+      await tester.enterText(find.byKey(const Key('bom-line-scrap')), '5');
+      await _reveal(tester, find.byKey(const Key('bom-add-line')), scrollable);
+      await tester.tap(find.byKey(const Key('bom-add-line')));
+      await tester.pumpAndSettle();
 
-    await _reveal(tester, find.byKey(const Key('bom-order-qty')), scrollable);
-    await tester.enterText(find.byKey(const Key('bom-order-qty')), '10');
-    await tester.pumpAndSettle();
+      await _reveal(tester, find.byKey(const Key('bom-order-qty')), scrollable);
+      await tester.enterText(find.byKey(const Key('bom-order-qty')), '10');
+      await tester.pumpAndSettle();
 
-    expect(find.text('SOL · Sol · 21 PCS'), findsOneWidget);
-  });
+      expect(find.text('SOL · Sol · 21 PCS'), findsOneWidget);
+    },
+  );
 }
 
-Future<void> _reveal(WidgetTester tester, Finder finder, Finder scrollable) async {
+Future<void> _reveal(
+  WidgetTester tester,
+  Finder finder,
+  Finder scrollable,
+) async {
   await tester.scrollUntilVisible(finder, 250, scrollable: scrollable);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();

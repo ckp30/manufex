@@ -104,61 +104,58 @@ void main() {
     }
   });
 
-  test(
-    'PPIC release -> production seal -> QC pass -> warehouse receipt stays consistent',
-    () async {
-      final planned = await ppic.createWorkOrder(
-        woNumber: 'WO-FLOW-001',
-        productName: 'Bracket',
-        targetQuantity: 2,
-        barcode: 'BRK-001',
-      );
-      expect(planned.status, WorkOrderStatus.pendingPlanning);
+  test('PPIC release -> production seal -> QC pass -> warehouse receipt stays consistent', () async {
+    final planned = await ppic.createWorkOrder(
+      woNumber: 'WO-FLOW-001',
+      productName: 'Bracket',
+      targetQuantity: 2,
+      barcode: 'BRK-001',
+    );
+    expect(planned.status, WorkOrderStatus.pendingPlanning);
 
-      final released = await ppic.releaseWorkOrder(planned.id);
-      expect(released.status, WorkOrderStatus.released);
+    final released = await ppic.releaseWorkOrder(planned.id);
+    expect(released.status, WorkOrderStatus.released);
 
-      await packagingTypes.put(
-        PackagingTypeModel(
-          id: 'pkg-2',
-          code: 'PKG-2',
-          name: '2 pcs',
-          maxCapacity: 2,
-          createdAt: DateTime.utc(2026, 11, 18),
-          updatedAt: DateTime.utc(2026, 11, 18),
-        ),
-      );
+    await packagingTypes.put(
+      PackagingTypeModel(
+        id: 'pkg-2',
+        code: 'PKG-2',
+        name: '2 pcs',
+        maxCapacity: 2,
+        createdAt: DateTime.utc(2026, 11, 18),
+        updatedAt: DateTime.utc(2026, 11, 18),
+      ),
+    );
 
-      await floor.load(workOrderId: planned.id, packagingTypeId: 'pkg-2');
-      await floor.incrementProduct(
-        workOrderId: planned.id,
-        packagingTypeId: 'pkg-2',
-      );
-      final sealed = await floor.incrementProduct(
-        workOrderId: planned.id,
-        packagingTypeId: 'pkg-2',
-      );
+    await floor.load(workOrderId: planned.id, packagingTypeId: 'pkg-2');
+    await floor.incrementProduct(
+      workOrderId: planned.id,
+      packagingTypeId: 'pkg-2',
+    );
+    final sealed = await floor.incrementProduct(
+      workOrderId: planned.id,
+      packagingTypeId: 'pkg-2',
+    );
 
-      expect(sealed.sealedLabel, isNotNull);
-      final boxId = sealed.sealedLabel!.boxId;
-      expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.inTransit);
-      expect(workOrders.getById(planned.id)!.status, WorkOrderStatus.closed);
+    expect(sealed.sealedLabel, isNotNull);
+    final boxId = sealed.sealedLabel!.boxId;
+    expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.inTransit);
+    expect(workOrders.getById(planned.id)!.status, WorkOrderStatus.closed);
 
-      await qc.recordInspection(
-        boxId: boxId,
-        kind: QcInspectionKind.finalInspection,
-        sampleSize: 2,
-        passedQty: 2,
-        reworkQty: 0,
-        rejectedQty: 0,
-      );
-      expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.qcPassed);
+    await qc.recordInspection(
+      boxId: boxId,
+      kind: QcInspectionKind.finalInspection,
+      sampleSize: 2,
+      passedQty: 2,
+      reworkQty: 0,
+      rejectedQty: 0,
+    );
+    expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.qcPassed);
 
-      final manifest = await receipts.confirm(boxId: boxId);
-      expect(manifest.alreadyReceived, isTrue);
-      expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.completed);
-      expect(inbounds.findByProductionBox(boxId), isNotNull);
-      expect(receipts.stockOnHand(), 2);
-    },
-  );
+    final manifest = await receipts.confirm(boxId: boxId);
+    expect(manifest.alreadyReceived, isTrue);
+    expect(boxes.getById(boxId)!.currentStatus, ProductionBoxStatus.completed);
+    expect(inbounds.findByProductionBox(boxId), isNotNull);
+    expect(receipts.stockOnHand(), 2);
+  });
 }

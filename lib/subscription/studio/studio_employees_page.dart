@@ -248,6 +248,10 @@ class _EmployeeForm extends StatelessWidget {
                   child: Text('Operator produksi'),
                 ),
                 DropdownMenuItem(
+                  value: 'water_spider',
+                  child: Text('Water spider'),
+                ),
+                DropdownMenuItem(
                   value: 'warehouse_staff',
                   child: Text('Staf gudang'),
                 ),
@@ -294,12 +298,14 @@ class _EmployeeForm extends StatelessWidget {
 
 String roleLabel(String role) {
   return switch (role) {
+    'operator' => 'Operator produksi',
+    'water_spider' => 'Water spider',
     'warehouse_staff' => 'Staf gudang',
     'quality_control' => 'Kendali mutu',
     'admin' => 'Admin',
     'inventory' => 'Inventory',
     'sales' => 'Sales',
     'ppic' => 'PPIC',
-    _ => 'Operator produksi',
+    _ => role,
   };
 }

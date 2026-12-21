@@ -23,6 +23,7 @@ import 'package:manufex/core/supabase/sync_gate.dart';
 import 'package:manufex/core/supabase/tenant_context.dart';
 import 'package:manufex/core/supabase/tenant_local_guard.dart';
 import 'package:manufex/core/sync/sync_health.dart';
+import 'package:manufex/core/update/app_update_service.dart';
 import 'package:manufex/features/billing/data/subscription_entitlement_cache.dart';
 import 'package:manufex/features/billing/data/subscription_entitlement_remote.dart';
 import 'package:manufex/features/billing/data/subscription_entitlement_service.dart';
@@ -38,6 +39,7 @@ import 'package:manufex/features/catalog/data/services/catalog_service.dart';
 import 'package:manufex/features/catalog/data/services/product_report_service.dart';
 import 'package:manufex/features/catalog/data/datasources/reject_scan_local_service.dart';
 import 'package:manufex/features/catalog/data/services/qc_inspection_service.dart';
+import 'package:manufex/features/catalog/data/services/qc_repack_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_claim_service.dart';
 import 'package:manufex/features/catalog/data/services/reject_scan_service.dart';
 import 'package:manufex/features/ppic/data/ppic_service.dart';
@@ -117,6 +119,7 @@ Future<void> configureDependencies() async {
   sl.registerLazySingleton(BomLocalService.new);
   sl.registerLazySingleton(() => CatalogService(sl(), sync: sl()));
   sl.registerLazySingleton(ConnectivityService.new);
+  sl.registerLazySingleton(() => AppUpdateService(preferences: sl()));
   sl.registerLazySingleton(SupabaseGateway.new);
   sl.registerLazySingleton(
     () => TenantContext(
@@ -215,10 +218,18 @@ Future<void> configureDependencies() async {
     ),
   );
   sl.registerLazySingleton(
-    () => FloorEventsService(store: sl(), workOrders: sl(), audit: sl()),
+    () => FloorEventsService(
+      store: sl(),
+      workOrders: sl(),
+      audit: sl(),
+      bomDirectory: sl(),
+    ),
   );
   sl.registerLazySingleton(
     () => QcInspectionService(store: sl(), boxes: sl(), audit: sl()),
+  );
+  sl.registerLazySingleton(
+    () => QcRepackService(store: sl(), boxes: sl(), audit: sl()),
   );
   sl.registerLazySingleton(
     () => PpicService(

@@ -20,6 +20,7 @@ class ProductionBox extends Equatable {
     this.syncStatus = SyncStatus.pending,
     this.lastSyncedAt,
     this.mixLines,
+    this.isRepack = false,
   });
 
   final String id;
@@ -40,6 +41,9 @@ class ProductionBox extends Equatable {
 
   /// `workOrderId:count` lines when this box holds more than one product.
   final String? mixLines;
+
+  /// True when this box was created by QC/observation repack, not by production scan.
+  final bool isRepack;
 
   bool get isAtCapacity => contentCounter >= maxCapacity;
 
@@ -71,5 +75,6 @@ class ProductionBox extends Equatable {
     syncStatus,
     lastSyncedAt,
     mixLines,
+    isRepack,
   ];
 }

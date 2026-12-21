@@ -40,6 +40,7 @@ dependencies:
   genui: ^0.10.4
   json_schema_builder: ^0.1.7
   google_generative_ai: ^0.4.7
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -76,6 +77,7 @@ flutter_native_splash:
   fullscreen: false
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/branding/box_mark.png

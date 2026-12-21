@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:manufex/app/di/injection.dart';
 import 'package:manufex/app/theme/app_colors.dart';
 import 'package:manufex/app/theme/mesh_background.dart';
+import 'package:manufex/app/widgets/role_page_guide.dart';
+import 'package:manufex/features/auth/domain/entities/user_role.dart';
+import 'package:manufex/app/router/routes.dart';
 import 'package:manufex/features/auth/presentation/widgets/profile_sheet.dart';
 import 'package:manufex/features/bom/data/services/bom_directory.dart';
 import 'package:manufex/features/bom/domain/bom_models.dart';
@@ -11,6 +14,10 @@ import 'package:manufex/features/bom/presentation/bom_copy.dart';
 import 'package:manufex/features/bom/presentation/bom_master_dialogs.dart';
 import 'package:manufex/features/bom/presentation/inventory_widgets.dart';
 import 'package:manufex/features/bom/presentation/pages/inventory_detail_page.dart';
+
+final _inventoryStockKey = GlobalKey();
+final _inventoryCatalogKey = GlobalKey();
+final _inventoryAttentionKey = GlobalKey();
 
 /// Inventory home, adapted from the inventory project's shell:
 /// a dashboard, a catalog, and a change history.
@@ -71,10 +78,8 @@ class _InventoryPageState extends State<InventoryPage> {
   void _openDetail(InventoryItem item) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => InventoryDetailPage(
-          directory: _directory,
-          itemId: item.id,
-        ),
+        builder: (_) =>
+            InventoryDetailPage(directory: _directory, itemId: item.id),
       ),
     );
   }
@@ -139,11 +144,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 onOpen: _openDetail,
                 onAdd: _add,
               ),
-              _History(
-                items: _items,
-                unitCode: _unitCode,
-                onOpen: _openDetail,
-              ),
+              _History(items: _items, unitCode: _unitCode, onOpen: _openDetail),
             ],
           ),
         ),
@@ -210,9 +211,14 @@ class _Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = BomCopy.of(context);
+    final indonesian = Localizations.localeOf(context).languageCode == 'id';
     final empty = items.where((item) => item.stock.isZero).toList();
-    final materials = items.where((item) => item.category == StockCategory.material).length;
-    final supplies = items.where((item) => item.category == StockCategory.supplies).length;
+    final materials = items
+        .where((item) => item.category == StockCategory.material)
+        .length;
+    final supplies = items
+        .where((item) => item.category == StockCategory.supplies)
+        .length;
     return CustomScrollView(
       slivers: [
         SliverPadding(
@@ -241,9 +247,41 @@ class _Home extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(copy.inventoryLead, style: const TextStyle(color: AppColors.textMuted)),
-                const SizedBox(height: 20),
+                Text(
+                  copy.inventoryLead,
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 8),
+                RolePageGuide(
+                  role: UserRole.inventory,
+                  route: AppRoutes.inventory,
+                  steps: [
+                    CoachmarkStep(
+                      title: indonesian ? 'Ringkasan stok' : 'Stock summary',
+                      body: indonesian
+                          ? 'Pantau jumlah item dan stok yang perlu perhatian di sini.'
+                          : 'Monitor item count and stock that needs attention here.',
+                      key: _inventoryStockKey,
+                    ),
+                    CoachmarkStep(
+                      title: indonesian ? 'Buka katalog' : 'Open catalog',
+                      body: indonesian
+                          ? 'Kelola item master dari katalog BOM.'
+                          : 'Manage master items from the BOM catalog.',
+                      key: _inventoryCatalogKey,
+                    ),
+                    CoachmarkStep(
+                      title: indonesian ? 'Perlu perhatian' : 'Needs attention',
+                      body: indonesian
+                          ? 'Item dengan stok kosong tampil di bawah ini dan dipakai saat MRP.'
+                          : 'Out-of-stock items appear below and are used by MRP.',
+                      key: _inventoryAttentionKey,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 Row(
+                  key: _inventoryStockKey,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
@@ -290,6 +328,7 @@ class _Home extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 InventoryGlassCard(
+                  key: _inventoryCatalogKey,
                   onTap: onCatalog,
                   child: Row(
                     children: [
@@ -300,7 +339,10 @@ class _Home extends StatelessWidget {
                           color: AppColors.indigo.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.grid_view_rounded, color: AppColors.indigo),
+                        child: const Icon(
+                          Icons.grid_view_rounded,
+                          color: AppColors.indigo,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -309,16 +351,20 @@ class _Home extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      const Icon(Icons.arrow_outward_rounded, size: 18, color: AppColors.textMuted),
+                      const Icon(
+                        Icons.arrow_outward_rounded,
+                        size: 18,
+                        color: AppColors.textMuted,
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 28),
                 Text(
                   copy.needsAttention,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  key: _inventoryAttentionKey,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 12),
                 if (empty.isEmpty)
@@ -460,8 +506,13 @@ class _CatalogState extends State<_Catalog> {
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: Text(
-                      widget.items.isEmpty ? copy.emptyStock : copy.noStockMatch,
-                      style: const TextStyle(color: AppColors.textMuted, height: 1.4),
+                      widget.items.isEmpty
+                          ? copy.emptyStock
+                          : copy.noStockMatch,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 )
@@ -498,7 +549,8 @@ class _History extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = BomCopy.of(context);
-    final ordered = [...items]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final ordered = [...items]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return Column(
       key: const Key('inventory-history'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -527,7 +579,10 @@ class _History extends StatelessWidget {
                   child: InventoryGlassCard(
                     child: Text(
                       copy.historyEmpty,
-                      style: const TextStyle(color: AppColors.textMuted, height: 1.45),
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        height: 1.45,
+                      ),
                     ),
                   ),
                 )
@@ -565,12 +620,16 @@ class _History extends StatelessWidget {
                                   item.name,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   copy.stockLine(
-                                    item.stock.format(decimalComma: copy.indonesian),
+                                    item.stock.format(
+                                      decimalComma: copy.indonesian,
+                                    ),
                                     unitCode(item.baseUomId),
                                   ),
                                   maxLines: 1,
@@ -582,7 +641,10 @@ class _History extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  formatChangedAt(item.updatedAt, copy.indonesian),
+                                  formatChangedAt(
+                                    item.updatedAt,
+                                    copy.indonesian,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

@@ -330,6 +330,7 @@ class ProductionFloorService {
 
   int _produced(String workOrderId) {
     return _boxes.getAll().fold<int>(0, (sum, box) {
+      if (box.isRepack) return sum;
       return sum +
           MixLines.units(
             workOrderId: workOrderId,

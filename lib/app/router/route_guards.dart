@@ -4,10 +4,15 @@ import 'package:manufex/features/auth/domain/entities/user_role.dart';
 import 'package:manufex/features/auth/presentation/bloc/auth_bloc.dart';
 
 const _allowedByRole = <UserRole, Set<String>>{
-  UserRole.operator: {AppRoutes.dashboard, AppRoutes.production},
+  UserRole.operator: {
+    AppRoutes.dashboard,
+    AppRoutes.production,
+    AppRoutes.repack,
+  },
+  UserRole.waterSpider: {AppRoutes.dashboard, AppRoutes.production},
   UserRole.warehouseStaff: {AppRoutes.dashboard, AppRoutes.warehouse},
   UserRole.qualityControl: {AppRoutes.dashboard, AppRoutes.quality},
-  UserRole.admin: {AppRoutes.dashboard, AppRoutes.catalog},
+  UserRole.admin: {AppRoutes.dashboard, AppRoutes.catalog, AppRoutes.repack},
   UserRole.inventory: {AppRoutes.dashboard, AppRoutes.inventory},
   UserRole.sales: {AppRoutes.dashboard, AppRoutes.sales},
   UserRole.ppic: {AppRoutes.dashboard, AppRoutes.ppic},
@@ -23,6 +28,7 @@ const _floorRootPaths = <String>{
   AppRoutes.quality,
   AppRoutes.sales,
   AppRoutes.ppic,
+  AppRoutes.repack,
   AppRoutes.unauthorized,
   AppRoutes.mobileOnly,
   AppRoutes.settings,
@@ -30,10 +36,7 @@ const _floorRootPaths = <String>{
 
 /// True only when running natively on a mobile phone platform (Android or iOS).
 /// Web access and desktop platforms are blocked from the operational floor app.
-bool isMobilePhonePlatform({
-  bool isWeb = kIsWeb,
-  TargetPlatform? platform,
-}) {
+bool isMobilePhonePlatform({bool isWeb = kIsWeb, TargetPlatform? platform}) {
   if (isWeb) return false;
   final target = platform ?? defaultTargetPlatform;
   return target == TargetPlatform.android || target == TargetPlatform.iOS;

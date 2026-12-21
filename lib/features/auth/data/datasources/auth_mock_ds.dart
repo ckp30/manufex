@@ -12,6 +12,7 @@ class AuthMockDataSource {
   /// NIK → role shown on the debug login hint.
   static const demoNikByRole = <UserRole, String>{
     UserRole.operator: '1001',
+    UserRole.waterSpider: '1008',
     UserRole.admin: '1002',
     UserRole.qualityControl: '1003',
     UserRole.warehouseStaff: '1004',
@@ -29,6 +30,16 @@ class AuthMockDataSource {
         name: 'Line Operator',
         username: '1001',
         role: UserRole.operator,
+      ),
+    ),
+    _MockAccount(
+      usernames: ['1008', 'waterspider', 'water_spider'],
+      password: demoPassword,
+      user: UserModel(
+        id: 'usr_water_spider',
+        name: 'Water Spider',
+        username: '1008',
+        role: UserRole.waterSpider,
       ),
     ),
     _MockAccount(

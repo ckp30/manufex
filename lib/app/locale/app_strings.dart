@@ -1,136 +1,120 @@
 import 'package:flutter/widgets.dart';
 import 'package:manufex/features/auth/domain/entities/user_role.dart';
+import 'package:manufex/l10n/app_localizations.dart';
 
 class AppStrings {
-  const AppStrings(this.indonesian);
+  const AppStrings(this._l);
 
-  final bool indonesian;
+  final AppLocalizations _l;
 
-  static const supportedLocales = [Locale('id'), Locale('en')];
+  bool get indonesian => _l.localeName == 'id';
+
+  static const supportedLocales = AppLocalizations.supportedLocales;
 
   static AppStrings of(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<_AppStringsScope>();
-    return scope?.strings ?? const AppStrings(true);
+    if (scope != null) return scope.strings;
+    final l10n = AppLocalizations.of(context);
+    if (l10n != null) return AppStrings(l10n);
+    return AppStrings.fromBool(true);
   }
 
-  String get settings => indonesian ? 'Pengaturan' : 'Settings';
-  String get myAccount => indonesian ? 'Akun saya' : 'My account';
-  String get accountInfo =>
-      indonesian ? 'Informasi akun' : 'Account information';
-  String get accountProfile => indonesian ? 'Profil akun' : 'Account profile';
-  String get preferences => indonesian ? 'Pengaturan' : 'Preferences';
-  String get language => indonesian ? 'Bahasa' : 'Language';
-  String get storage => indonesian ? 'Penyimpanan' : 'Storage';
-  String get versionInfo =>
-      indonesian ? 'Informasi versi aplikasi' : 'App version';
-  String get autoUpdate =>
-      indonesian ? 'Perbarui versi otomatis' : 'Update automatically';
-  String get help => indonesian ? 'Bantuan' : 'Help';
-  String get helpCenter => indonesian ? 'Pusat bantuan' : 'Help center';
-  String get contact => indonesian ? 'Kontak' : 'Contact';
-  String get subscription => indonesian ? 'Langganan' : 'Subscription';
-  String get pricingPlans => indonesian ? 'Paket harga' : 'Pricing plans';
-  String get feedback => 'Feedback';
-  String get username => indonesian ? 'NIK / nomor induk' : 'Employee ID (NIK)';
-  String get role => indonesian ? 'Peran' : 'Role';
-  String get accountId => indonesian ? 'ID akun' : 'Account ID';
-  String get name => indonesian ? 'Nama' : 'Name';
-  String get issuedAccount => indonesian
-      ? 'Akun ini diterbitkan oleh organisasi. Aplikasi tidak membuat akun sendiri.'
-      : 'This account was issued by the organization. The app does not create accounts.';
-  String get languageSaved => indonesian
-      ? 'Pilihan bahasa berlaku di seluruh tampilan dan disimpan di perangkat ini.'
-      : 'The language applies to the whole app and is stored on this device.';
-  String get storageBody => indonesian
-      ? 'Ukuran cache data operasional di perangkat ini.'
-      : 'Size of the operational data cache on this device.';
-  String get clearCache => indonesian ? 'Hapus cache' : 'Clear cache';
-  String get clearCacheBody => indonesian
-      ? 'Ini menghapus cache catatan produksi, mutu, gudang, dan inventori di perangkat ini. Sesi login tetap aktif. Catatan di server organisasi tidak berubah. Data lokal dapat diisi ulang saat sinkron berikutnya.'
-      : 'This clears the local production, quality, warehouse, and inventory cache. You stay signed in. Organization server records are unchanged. Local data can refill on the next sync.';
-  String get cancel => indonesian ? 'Batal' : 'Cancel';
-  String get clearCacheFailed =>
-      indonesian ? 'Cache tidak terhapus.' : 'Could not clear the cache.';
-  String get clearCacheDone =>
-      indonesian ? 'Cache dihapus.' : 'Cache cleared.';
-  String get reloadDummyData =>
-      indonesian ? 'Muat ulang data dummy' : 'Reload dummy data';
-  String get reloadDummyDataBody => indonesian
-      ? 'Menghapus data trial lokal lalu mengisi ulang WO, SO, BOM, dan event SOP sample. Sesi login tetap aktif. Data server tidak berubah.'
-      : 'Clears local trial data and reseeds sample WO, SO, BOM, and SOP events. You stay signed in. Server data is unchanged.';
-  String get reloadDummyDataDone => indonesian
-      ? 'Data dummy dimuat ulang.'
-      : 'Dummy data reloaded.';
-  String get reloadDummyDataFailed => indonesian
-      ? 'Data dummy gagal dimuat ulang.'
-      : 'Could not reload dummy data.';
-  String get versionBody => indonesian
-      ? 'Versi yang terpasang di perangkat ini.'
-      : 'The version installed on this device.';
-  String get autoUpdateBody => indonesian
-      ? 'Pilihan ini tersimpan di perangkat. Pembaruan aplikasi tetap diterbitkan oleh organisasi.'
-      : 'This choice is stored on the device. App updates are still published by the organization.';
-  String get helpBody => indonesian
-      ? 'Pindai barcode untuk menghitung produksi, memeriksa mutu, atau menerima barang gudang sesuai peran akun Anda.'
-      : 'Scan a barcode to count production, check quality, or receive warehouse goods for the role on your account.';
-  String get privacy => indonesian ? 'Kebijakan Privasi' : 'Privacy Policy';
-  String get terms => indonesian ? 'Ketentuan Penggunaan' : 'Terms of Use';
-  String get policyRead => indonesian
-      ? 'Saya sudah membaca Kebijakan Privasi dan Ketentuan Penggunaan.'
-      : 'I have read the Privacy Policy and the Terms of Use.';
-  String get contactBody => indonesian
-      ? 'Hubungi administrator yang menerbitkan akun ini. Sebutkan nama pengguna di bawah saat meminta bantuan.'
-      : 'Contact the administrator who issued this account. Quote the username below when you ask for help.';
-  String get feedbackHint => indonesian
-      ? 'Tulis masukan untuk organisasi'
-      : 'Write feedback for the organization';
-  String get sendFeedback => indonesian ? 'Kirim masukan' : 'Send feedback';
-  String get feedbackEmpty => indonesian
-      ? 'Tulis masukan terlebih dahulu.'
-      : 'Write the feedback first.';
-  String get feedbackIntro => indonesian
-      ? 'Masukan dibagikan dari perangkat ini ke aplikasi yang Anda pilih.'
-      : 'Feedback is shared from this device through an app you choose.';
+  factory AppStrings.fromBool(bool indonesian) {
+    return AppStrings(lookupAppLocalizations(Locale(indonesian ? 'id' : 'en')));
+  }
 
-  String get back => indonesian ? 'Kembali' : 'Back';
-  String get profile => indonesian ? 'Profil' : 'Profile';
-  String get logOut => indonesian ? 'Keluar' : 'Log out';
-  String get signIn => indonesian ? 'Masuk' : 'Sign in';
-  String get signInSubtitle => indonesian
-      ? 'Masuk ke lini produksi atau gudang.'
-      : 'Sign in to the production or warehouse floor.';
-  String get enterUsername =>
-      indonesian ? 'Isi NIK / nomor induk' : 'Enter your employee ID (NIK)';
-  String get password => indonesian ? 'Kata sandi' : 'Password';
-  String get enterPassword =>
-      indonesian ? 'Isi kata sandi' : 'Enter a password';
-  String get showPassword =>
-      indonesian ? 'Tampilkan kata sandi' : 'Show password';
-  String get hidePassword =>
-      indonesian ? 'Sembunyikan kata sandi' : 'Hide password';
-  String get accessDenied => indonesian ? 'Akses ditolak' : 'Access denied';
-  String get roleCannotOpen => indonesian
-      ? 'Peran Anda tidak dapat membuka area ini.'
-      : 'Your role cannot open this area.';
-  String get goToMyArea => indonesian ? 'Ke area saya' : 'Go to my area';
-  String get mobileOnlyTitle => indonesian
-      ? 'Hanya di perangkat ponsel'
-      : 'Mobile phone only';
-  String get mobileOnlyBody => indonesian
-      ? 'Akses web untuk aplikasi operasional Manufex diblokir. Aplikasi hanya dapat diakses di perangkat ponsel (Android & iOS). Akses web dikhususkan untuk portal langganan.'
-      : 'Web access to the Manufex operational app is blocked. The app can only be accessed on a mobile phone (Android & iOS). Web access is reserved for the subscription portal.';
-  String get webPortalAccessHint => indonesian
-      ? 'Gunakan browser web hanya untuk mengakses portal langganan (subscription portal).'
-      : 'Use a web browser only to access the subscription portal.';
-  String get versionLabel => indonesian ? 'Versi' : 'Version';
-  String get startupFailed => indonesian
-      ? 'Manufex tidak dapat dimulai. Tutup aplikasi lalu coba lagi.'
-      : 'Manufex could not start. Close the app and try again.';
+  String get settings => _l.settings;
+  String get myAccount => _l.myAccount;
+  String get accountInfo => _l.accountInfo;
+  String get accountProfile => _l.accountProfile;
+  String get preferences => _l.preferences;
+  String get language => _l.language;
+  String get storage => _l.storage;
+  String get versionInfo => _l.versionInfo;
+  String get autoUpdate => _l.autoUpdate;
+  String get help => _l.help;
+  String get helpCenter => _l.helpCenter;
+  String get contact => _l.contact;
+  String get subscription => _l.subscription;
+  String get pricingPlans => _l.pricingPlans;
+  String get feedback => _l.feedback;
+  String get username => _l.username;
+  String get role => _l.role;
+  String get accountId => _l.accountId;
+  String get name => _l.name;
+  String get issuedAccount => _l.issuedAccount;
+  String get languageSaved => _l.languageSaved;
+  String get storageBody => _l.storageBody;
+  String get clearCache => _l.clearCache;
+  String get clearCacheBody => _l.clearCacheBody;
+  String get cancel => _l.cancel;
+  String get clearCacheFailed => _l.clearCacheFailed;
+  String get clearCacheDone => _l.clearCacheDone;
+  String get reloadDummyData => _l.reloadDummyData;
+  String get reloadDummyDataBody => _l.reloadDummyDataBody;
+  String get reloadDummyDataDone => _l.reloadDummyDataDone;
+  String get reloadDummyDataFailed => _l.reloadDummyDataFailed;
+  String get versionBody => _l.versionBody;
+  String get autoUpdateBody => _l.autoUpdateBody;
+  String get checkForUpdates => _l.checkForUpdates;
+  String get checkingForUpdates => _l.checkingForUpdates;
+  String get updateUpToDate => _l.updateUpToDate;
+  String get updateUpToDateBody => _l.updateUpToDateBody;
+  String get updateAvailableTitle => _l.updateAvailableTitle;
+  String get updateAvailableBody => _l.updateAvailableBody;
+  String get updateRequiredTitle => _l.updateRequiredTitle;
+  String get updateRequiredBody => _l.updateRequiredBody;
+  String get downloadUpdate => _l.downloadUpdate;
+  String get downloadingUpdate => _l.downloadingUpdate;
+  String get installUpdate => _l.installUpdate;
+  String get installUpdateBody => _l.installUpdateBody;
+  String get updateReadyToInstall => _l.updateReadyToInstall;
+  String get currentVersionLabel => _l.currentVersionLabel;
+  String get latestVersionLabel => _l.latestVersionLabel;
+  String get releaseNotesLabel => _l.releaseNotesLabel;
+  String get updateNow => _l.updateNow;
+  String get updateLater => _l.updateLater;
+  String get openInstallSettings => _l.openInstallSettings;
+  String get updateManifestNotConfigured => _l.updateManifestNotConfigured;
+  String get updateCheckFailed => _l.updateCheckFailed;
+  String get updateDownloadFailed => _l.updateDownloadFailed;
+  String get updateInstallFailed => _l.updateInstallFailed;
+  String get updateInstallPermissionBody => _l.updateInstallPermissionBody;
+  String get noReleaseNotes => _l.noReleaseNotes;
+  String get helpBody => _l.helpBody;
+  String get privacy => _l.privacy;
+  String get terms => _l.terms;
+  String get policyRead => _l.policyRead;
+  String get contactBody => _l.contactBody;
+  String get feedbackHint => _l.feedbackHint;
+  String get sendFeedback => _l.sendFeedback;
+  String get feedbackEmpty => _l.feedbackEmpty;
+  String get feedbackIntro => _l.feedbackIntro;
+
+  String get back => _l.back;
+  String get profile => _l.profile;
+  String get logOut => _l.logOut;
+  String get signIn => _l.signIn;
+  String get signInSubtitle => _l.signInSubtitle;
+  String get enterUsername => _l.enterUsername;
+  String get password => _l.password;
+  String get enterPassword => _l.enterPassword;
+  String get showPassword => _l.showPassword;
+  String get hidePassword => _l.hidePassword;
+  String get accessDenied => _l.accessDenied;
+  String get roleCannotOpen => _l.roleCannotOpen;
+  String get goToMyArea => _l.goToMyArea;
+  String get mobileOnlyTitle => _l.mobileOnlyTitle;
+  String get mobileOnlyBody => _l.mobileOnlyBody;
+  String get webPortalAccessHint => _l.webPortalAccessHint;
+  String get versionLabel => _l.versionLabel;
+  String get startupFailed => _l.startupFailed;
 
   String roleName(UserRole role) => switch (role) {
     UserRole.operator =>
       indonesian ? 'Operator produksi' : 'Production operator',
+    UserRole.waterSpider => indonesian ? 'Water spider' : 'Water spider',
     UserRole.warehouseStaff => indonesian ? 'Staf gudang' : 'Warehouse staff',
     UserRole.qualityControl => indonesian ? 'Kendali mutu' : 'Quality control',
     UserRole.admin => 'Admin',
@@ -139,48 +123,38 @@ class AppStrings {
     UserRole.ppic => 'PPIC',
   };
 
-  String get productionLine => indonesian ? 'Lini produksi' : 'Production Line';
-  String get trackingDashboard =>
-      indonesian ? 'Dashboard produksi' : 'Production dashboard';
+  String get productionLine => _l.productionLine;
+  String get trackingDashboard => _l.trackingDashboard;
   String get trackingWelcome => indonesian
       ? 'Ringkasan produksi hari ini'
       : "Today's production overview";
-  String trackingWelcomeNamed(String name) => indonesian
-      ? 'Halo, $name'
-      : 'Hello, $name';
-  String get workOrderProgress =>
-      indonesian ? 'Progress work order' : 'Work order progress';
-  String get recentBoxes => indonesian ? 'Box terbaru' : 'Recent boxes';
-  String get activeOrders =>
-      indonesian ? 'WO aktif' : 'Active WOs';
-  String get closedOrders =>
-      indonesian ? 'WO selesai' : 'Closed WOs';
-  String get openBoxes => indonesian ? 'Box terbuka' : 'Open boxes';
-  String get inTransitBoxes =>
-      indonesian ? 'Dalam perjalanan' : 'In transit';
-  String get completedBoxes =>
-      indonesian ? 'Box selesai' : 'Completed boxes';
-  String get warehouseReceived =>
-      indonesian ? 'Diterima gudang' : 'Warehouse in';
-  String get rejectUnits => indonesian ? 'Unit reject' : 'Reject units';
-  String get repairQueue =>
-      indonesian ? 'Antrian / selesai' : 'Queue / done';
-  String get openOrder => indonesian ? 'Berjalan' : 'Open';
-  String get closedOrder => indonesian ? 'Selesai' : 'Closed';
+  String trackingWelcomeNamed(String name) =>
+      indonesian ? 'Halo, $name' : 'Hello, $name';
+  String get workOrderProgress => _l.workOrderProgress;
+  String get recentBoxes => _l.recentBoxes;
+  String get activeOrders => _l.activeOrders;
+  String get closedOrders => _l.closedOrders;
+  String get openBoxes => _l.openBoxes;
+  String get inTransitBoxes => _l.inTransitBoxes;
+  String get completedBoxes => _l.completedBoxes;
+  String get warehouseReceived => _l.warehouseReceived;
+  String get rejectUnits => _l.rejectUnits;
+  String get repairQueue => _l.repairQueue;
+  String get openOrder => _l.openOrder;
+  String get closedOrder => _l.closedOrder;
   String orderFillLine(int produced, int target, int remaining) => indonesian
       ? '$produced / $target pcs · sisa $remaining'
       : '$produced / $target pcs · $remaining left';
   String openWorkspace(UserRole role) => switch (role) {
-    UserRole.operator => indonesian
-        ? 'Buka lini produksi'
-        : 'Open production line',
-    UserRole.warehouseStaff =>
-      indonesian ? 'Buka gudang' : 'Open warehouse',
+    UserRole.operator =>
+      indonesian ? 'Buka lini produksi' : 'Open production line',
+    UserRole.waterSpider =>
+      indonesian ? 'Buka lini produksi' : 'Open production line',
+    UserRole.warehouseStaff => indonesian ? 'Buka gudang' : 'Open warehouse',
     UserRole.qualityControl =>
       indonesian ? 'Buka kendali mutu' : 'Open quality control',
     UserRole.admin => indonesian ? 'Buka katalog' : 'Open catalog',
-    UserRole.inventory =>
-      indonesian ? 'Buka inventory' : 'Open inventory',
+    UserRole.inventory => indonesian ? 'Buka inventory' : 'Open inventory',
     UserRole.sales => indonesian ? 'Buka sales' : 'Open sales',
     UserRole.ppic => indonesian ? 'Buka PPIC' : 'Open PPIC',
   };
@@ -192,52 +166,34 @@ class AppStrings {
     'Completed' => indonesian ? 'Selesai' : 'Completed',
     _ => status,
   };
-  String get reconnectPrinter =>
-      indonesian ? 'Sambungkan ulang printer' : 'Reconnect printer';
-  String get bluetoothDevices =>
-      indonesian ? 'Perangkat Bluetooth' : 'Bluetooth devices';
-  String get nearbyBluetoothHint => indonesian
-      ? 'Perangkat yang sudah dipasangkan. Nyalakan tombol untuk menyambungkan, matikan untuk memutus.'
-      : 'Paired devices nearby. Turn a switch on to connect, or off to disconnect.';
-  String get noBluetoothDevices => indonesian
-      ? 'Tidak ada perangkat di sekitar. Pasangkan printer di pengaturan ponsel, lalu muat ulang.'
-      : 'No devices nearby. Pair the printer in phone settings, then refresh.';
-  String get bluetoothUnavailable => indonesian
-      ? 'Bluetooth tidak tersedia. Nyalakan Bluetooth lalu coba lagi.'
-      : 'Bluetooth is unavailable. Turn it on and try again.';
-  String get refresh => indonesian ? 'Muat ulang' : 'Refresh';
-  String get couldNotConnectPrinter => indonesian
-      ? 'Printer ini tidak dapat disambungkan.'
-      : 'Could not connect to this printer.';
-  String get findBluetoothDevice =>
-      indonesian ? 'Cari perangkat' : 'Find a device';
-  String get countFinishedGoods =>
-      indonesian ? 'Hitung barang jadi' : 'Count finished goods';
+  String get reconnectPrinter => _l.reconnectPrinter;
+  String get bluetoothDevices => _l.bluetoothDevices;
+  String get nearbyBluetoothHint => _l.nearbyBluetoothHint;
+  String get noBluetoothDevices => _l.noBluetoothDevices;
+  String get bluetoothUnavailable => _l.bluetoothUnavailable;
+  String get refresh => _l.refresh;
+  String get couldNotConnectPrinter => _l.couldNotConnectPrinter;
+  String get findBluetoothDevice => _l.findBluetoothDevice;
+  String get countFinishedGoods => _l.countFinishedGoods;
   String printerStatus(String name, {required bool connected}) => indonesian
       ? (connected ? '$name tersambung' : '$name offline')
       : (connected ? '$name connected' : '$name offline');
-  String get tryAgain => indonesian ? 'Coba lagi' : 'Try again';
-  String get workOrder => 'Work order';
-  String get waitingForBarcode =>
-      indonesian ? 'Menunggu scan barcode' : 'Waiting for a barcode scan';
-  String get workOrderDetected => indonesian
-      ? 'Terdeteksi otomatis dari barcode. Barang acak langsung pindah work order.'
-      : 'Detected from the barcode. A different product switches the work order.';
-  String get choosePcsPerPack =>
-      indonesian ? 'Pilih pcs per kemasan' : 'Choose pcs per pack';
-  String get pcsPerPack => indonesian ? 'Pcs per kemasan' : 'Pcs per pack';
-  String get custom => indonesian ? 'Kustom' : 'Custom';
-  String get enterPcsPerPack =>
-      indonesian ? 'Isi pcs per kemasan' : 'Enter pcs per pack';
-  String get customCapacity =>
-      indonesian ? 'Kapasitas kustom' : 'Custom capacity';
-  String get mixBox => indonesian ? 'Box campuran' : 'Mix box';
-  String get mixBoxHint => indonesian
-      ? 'Sisa di bawah 12 bisa dicampur dengan produk serupa yang beda tipe.'
-      : 'Leftovers under 12 can be mixed with a similar product of another type.';
-  String get closeMixBox => indonesian ? 'Tutup box campuran' : 'Close mix box';
-  String get use => indonesian ? 'Pakai' : 'Use';
-  String get dailyBatch => indonesian ? 'Batch harian' : 'Daily batch';
+  String get tryAgain => _l.tryAgain;
+  String get workOrder => _l.workOrder;
+  String get waitingForBarcode => _l.waitingForBarcode;
+  String get workOrderDetected => _l.workOrderDetected;
+  String get chooseWorkOrderManual =>
+      indonesian ? 'Pilih work order' : 'Select work order';
+  String get choosePcsPerPack => _l.choosePcsPerPack;
+  String get pcsPerPack => _l.pcsPerPack;
+  String get custom => _l.custom;
+  String get enterPcsPerPack => _l.enterPcsPerPack;
+  String get customCapacity => _l.customCapacity;
+  String get mixBox => _l.mixBox;
+  String get mixBoxHint => _l.mixBoxHint;
+  String get closeMixBox => _l.closeMixBox;
+  String get use => _l.use;
+  String get dailyBatch => _l.dailyBatch;
   String dailyBatchSubtitle(int orders, int produced) {
     final orderLabel = orders == 1
         ? '1 work order'
@@ -247,38 +203,26 @@ class AppStrings {
         : '$orderLabel · $produced produced';
   }
 
-  String get target => indonesian ? 'Target' : 'Target';
-  String get noWorkOrder =>
-      indonesian ? 'Tidak ada work order' : 'No work order';
+  String get target => _l.target;
+  String get noWorkOrder => _l.noWorkOrder;
   String percentReached(int percent) =>
       indonesian ? '$percent% tercapai' : '$percent% reached';
-  String get scanCounting => indonesian ? 'Hitungan scan' : 'Scan counting';
-  String get noOpenBox => indonesian ? 'Tidak ada box terbuka' : 'No open box';
+  String get scanCounting => _l.scanCounting;
+  String get noOpenBox => _l.noOpenBox;
   String boxCapacityLine(String boxNumber, int capacity) =>
       '$boxNumber · $capacity pcs';
-  String get productOngoing =>
-      indonesian ? 'Produk berjalan' : 'Product on going';
-  String get batchComplete => indonesian ? 'Batch selesai' : 'Batch complete';
-  String get totalsTitle =>
-      indonesian ? 'Total per work order' : 'Total per work order';
-  String get totalsSubtitle => indonesian
-      ? 'Jumlah yang sudah discan. Tidak berubah saat pemindaian.'
-      : 'Quantity already scanned. It does not change while scanning.';
-  String get noWorkOrdersYet =>
-      indonesian ? 'Belum ada work order.' : 'No work orders yet.';
-  String get productFallback => indonesian ? 'Produk' : 'Product';
-  String get historyTitle => indonesian ? 'Riwayat produk' : 'Product history';
-  String get boxContentHistory =>
-      indonesian ? 'Riwayat isi box' : 'Box content history';
-  String get boxContentHistorySubtitle => indonesian
-      ? 'Isi box yang sudah discan.'
-      : 'Contents of boxes already scanned.';
-  String get noBoxContents =>
-      indonesian ? 'Belum ada isi box.' : 'No box contents yet.';
-  String get rejectHistory => indonesian ? 'Riwayat reject' : 'Reject history';
-  String get rejectHistorySubtitle => indonesian
-      ? 'Produk yang dipindai sebagai reject.'
-      : 'Products scanned as rejected.';
+  String get productOngoing => _l.productOngoing;
+  String get batchComplete => _l.batchComplete;
+  String get totalsTitle => _l.totalsTitle;
+  String get totalsSubtitle => _l.totalsSubtitle;
+  String get noWorkOrdersYet => _l.noWorkOrdersYet;
+  String get productFallback => _l.productFallback;
+  String get historyTitle => _l.historyTitle;
+  String get boxContentHistory => _l.boxContentHistory;
+  String get boxContentHistorySubtitle => _l.boxContentHistorySubtitle;
+  String get noBoxContents => _l.noBoxContents;
+  String get rejectHistory => _l.rejectHistory;
+  String get rejectHistorySubtitle => _l.rejectHistorySubtitle;
   String boxStatusPacking() => indonesian ? 'Sedang dikemas' : 'Being packed';
   String boxStatusReady() => indonesian ? 'Siap dikemas' : 'Ready to pack';
   String boxStatusDone() => indonesian ? 'Selesai' : 'Completed';
@@ -319,122 +263,80 @@ class AppStrings {
     return '${local.day} ${months[local.month - 1]} ${local.year}, $hour:$minute';
   }
 
-  String get cameraUnavailable =>
-      indonesian ? 'Kamera tidak tersedia.' : 'Camera is unavailable.';
-  String get cameraUnavailableScan => indonesian
-      ? 'Kamera tidak tersedia. Gunakan Cari atau Galeri.'
-      : 'Camera is unavailable. Use Search or Gallery.';
-  String get cameraUnavailableBox => indonesian
-      ? 'Kamera tidak tersedia. Izinkan akses kamera untuk memindai box.'
-      : 'Camera is unavailable. Allow camera access to scan a box.';
-  String get alignCode => indonesian ? 'Arahkan kode' : 'Align a code';
-  String get gallery => indonesian ? 'Galeri' : 'Gallery';
-  String get search => indonesian ? 'Cari' : 'Search';
-  String get packingTarget => indonesian ? 'Target packing' : 'Packing target';
-  String get waitingScan => indonesian ? 'Menunggu scan' : 'Waiting for a scan';
-  String get scanDetectsOrder => indonesian
-      ? 'Scan barcode. Work order terdeteksi otomatis.'
-      : 'Scan a barcode. The work order is detected automatically.';
-  String get scanMovesOrder => indonesian
-      ? 'Scan barcode barang. Work order berpindah otomatis.'
-      : 'Scan a product barcode. The work order switches automatically.';
-  String get searchBarcode => indonesian ? 'Cari barcode' : 'Search barcode';
-  String get productOrBarcode =>
-      indonesian ? 'Nama produk atau barcode' : 'Product name or barcode';
-  String get noMatchingBarcode =>
-      indonesian ? 'Tidak ada barcode yang cocok.' : 'No matching barcode.';
-  String get noCodeInPhoto => indonesian
-      ? 'Tidak ada barcode atau QR di foto ini.'
-      : 'No barcode or QR code in this photo.';
+  String get cameraUnavailable => _l.cameraUnavailable;
+  String get cameraUnavailableScan => _l.cameraUnavailableScan;
+  String get cameraUnavailableBox => _l.cameraUnavailableBox;
+  String get alignCode => _l.alignCode;
+  String get gallery => _l.gallery;
+  String get search => _l.search;
+  String get packingTarget => _l.packingTarget;
+  String get waitingScan => _l.waitingScan;
+  String get scanDetectsOrder => _l.scanDetectsOrder;
+  String get scanMovesOrder => _l.scanMovesOrder;
+  String get searchBarcode => _l.searchBarcode;
+  String get productOrBarcode => _l.productOrBarcode;
+  String get noMatchingBarcode => _l.noMatchingBarcode;
+  String get noCodeInPhoto => _l.noCodeInPhoto;
 
-  String get workOrders => 'Work order';
-  String get add => indonesian ? 'Tambah' : 'Add';
-  String get create => indonesian ? 'Buat' : 'Create';
-  String get update => indonesian ? 'Perbarui' : 'Update';
-  String get delete => indonesian ? 'Hapus' : 'Delete';
-  String get workOrderHint => indonesian
-      ? 'Operator melihat daftar ini di lini produksi. Barcode disalin dari produk katalog dengan nama yang sama.'
-      : 'Operators see these on the production work order list. The barcode is copied from the catalog product with the same name.';
+  String get workOrders => _l.workOrders;
+  String get add => _l.add;
+  String get create => _l.create;
+  String get update => _l.update;
+  String get delete => _l.delete;
+  String get workOrderHint => _l.workOrderHint;
   String barcodeTarget(String barcode, int target) => indonesian
       ? 'Barcode $barcode · target $target'
       : 'Barcode $barcode · target $target';
-  String get editWorkOrder =>
-      indonesian ? 'Ubah work order' : 'Edit work order';
-  String get deleteWorkOrder =>
-      indonesian ? 'Hapus work order' : 'Delete work order';
+  String get editWorkOrder => _l.editWorkOrder;
+  String get deleteWorkOrder => _l.deleteWorkOrder;
   String deleteWorkOrderBody(String number, String product) =>
       indonesian ? 'Hapus $number · $product?' : 'Delete $number · $product?';
-  String get createWorkOrder =>
-      indonesian ? 'Buat work order' : 'Create work order';
-  String get updateWorkOrder =>
-      indonesian ? 'Perbarui work order' : 'Update work order';
-  String get workOrderNumber =>
-      indonesian ? 'Nomor work order' : 'Work order number';
-  String get productName => indonesian ? 'Nama produk' : 'Product name';
-  String get barcode => 'Barcode';
-  String get barcodeFromCatalog => indonesian
-      ? 'Barcode diisi dari nama produk di katalog.'
-      : 'Barcode is filled from the catalog product name.';
+  String get createWorkOrder => _l.createWorkOrder;
+  String get updateWorkOrder => _l.updateWorkOrder;
+  String get workOrderNumber => _l.workOrderNumber;
+  String get productName => _l.productName;
+  String get barcode => _l.barcode;
+  String get barcodeFromCatalog => _l.barcodeFromCatalog;
   String barcodeValue(String code) => 'Barcode $code';
-  String get targetQuantity => indonesian ? 'Jumlah target' : 'Target quantity';
-  String get noCatalogBarcode => indonesian
-      ? 'Tidak ada barcode katalog untuk nama produk ini.'
-      : 'No catalog barcode matches this product name.';
+  String get targetQuantity => _l.targetQuantity;
+  String get noCatalogBarcode => _l.noCatalogBarcode;
 
-  String get admin => 'Admin';
-  String get addProduct => indonesian ? 'Tambah produk' : 'Add product';
-  String get createWorkOrdersHint => indonesian
-      ? 'Buat work order untuk lini produksi'
-      : 'Create work orders for the production line';
-  String get registered => indonesian ? 'Terdaftar' : 'Registered';
-  String get notRegistered => indonesian ? 'Tidak terdaftar' : 'Not registered';
-  String get products => indonesian ? 'Produk' : 'Products';
-  String get catalog => indonesian ? 'Katalog' : 'Catalog';
-  String get formula => indonesian ? 'Formula' : 'Formula';
-  String get shortages => indonesian ? 'Kekurangan' : 'Shortages';
-  String get history => indonesian ? 'Riwayat' : 'History';
-  String get labelTemplate => indonesian ? 'Label' : 'Label';
-  String get labelTemplateHint => indonesian
-      ? 'Atur judul dan baris yang tercetak pada label box.'
-      : 'Choose the heading and lines printed on a box label.';
-  String get labelPreview => indonesian ? 'Pratinjau label' : 'Label preview';
-  String get labelTitle => indonesian ? 'Judul' : 'Title';
-  String get labelSubtitle => indonesian ? 'Subjudul' : 'Subtitle';
-  String get showWorkOrder =>
-      indonesian ? 'Tampilkan work order' : 'Show work order';
-  String get showBoxNumber =>
-      indonesian ? 'Tampilkan nomor box' : 'Show box number';
-  String get showQuantity => indonesian ? 'Tampilkan jumlah' : 'Show quantity';
-  String get showDetail =>
-      indonesian ? 'Tampilkan isi campuran' : 'Show mix lines';
-  String get showQr => indonesian ? 'Tampilkan QR' : 'Show QR';
-  String get showPayload => indonesian ? 'Tampilkan teks QR' : 'Show QR text';
-  String get saveTemplate => indonesian ? 'Simpan template' : 'Save template';
-  String get templateSaved =>
-      indonesian ? 'Template label tersimpan.' : 'Label template saved.';
-  String get templateTitleRequired =>
-      indonesian ? 'Judul label wajib diisi.' : 'The label title is required.';
-  String get testPrint => indonesian ? 'Uji cetak label' : 'Test print label';
-  String get testPrintSent => indonesian
-      ? 'Label uji terkirim ke printer.'
-      : 'The test label was sent to the printer.';
-  String get workOrderTarget =>
-      indonesian ? 'Target work order' : 'Work order target';
-  String get shortageQuantity =>
-      indonesian ? 'Jumlah kekurangan' : 'Quantity short';
-  String get shortageHint => indonesian
-      ? 'Membandingkan target work order dengan jumlah yang sudah dipindai.'
-      : 'Compares each work order target with the quantity already scanned.';
-  String get noShortages => indonesian
-      ? 'Tidak ada kekurangan work order.'
-      : 'No work order is short.';
-  String get noProductsYet =>
-      indonesian ? 'Belum ada produk.' : 'No products yet.';
-  String get deleteProduct => indonesian ? 'Hapus produk' : 'Delete product';
+  String get admin => _l.admin;
+  String get addProduct => _l.addProduct;
+  String get createWorkOrdersHint => _l.createWorkOrdersHint;
+  String get registered => _l.registered;
+  String get notRegistered => _l.notRegistered;
+  String get products => _l.products;
+  String get catalog => _l.catalog;
+  String get formula => _l.formula;
+  String get shortages => _l.shortages;
+  String get history => _l.history;
+  String get labelTemplate => _l.labelTemplate;
+  String get labelTemplateHint => _l.labelTemplateHint;
+  String get labelPreview => _l.labelPreview;
+  String get labelTitle => _l.labelTitle;
+  String get labelSubtitle => _l.labelSubtitle;
+  String get showWorkOrder => _l.showWorkOrder;
+  String get showBoxNumber => _l.showBoxNumber;
+  String get showQuantity => _l.showQuantity;
+  String get showDetail => _l.showDetail;
+  String get showQr => _l.showQr;
+  String get showPayload => _l.showPayload;
+  String get saveTemplate => _l.saveTemplate;
+  String get templateSaved => _l.templateSaved;
+  String get templateTitleRequired => _l.templateTitleRequired;
+  String get testPrint => _l.testPrint;
+  String get testPrintSent => _l.testPrintSent;
+  String get workOrderTarget => _l.workOrderTarget;
+  String get shortageQuantity => _l.shortageQuantity;
+  String get shortageHint => _l.shortageHint;
+  String get noShortages => _l.noShortages;
+  String get noProductsYet => _l.noProductsYet;
+  String get deleteProduct => _l.deleteProduct;
   String deleteProductBody(String name) =>
       indonesian ? 'Hapus $name?' : 'Delete $name?';
-  String get updateProduct => indonesian ? 'Perbarui produk' : 'Update product';
-  String get createProduct => indonesian ? 'Buat produk' : 'Create product';
+  String get updateProduct => _l.updateProduct;
+  String get createProduct => _l.createProduct;
   String registeredScanHint(bool registered) => registered
       ? (indonesian
             ? 'Scan barcode ini menambah 1 unit.'
@@ -443,71 +345,46 @@ class AppStrings {
             ? 'Scan barcode ini ditolak.'
             : 'Scans of this barcode are rejected.');
 
-  String get qualityControl => indonesian ? 'Kendali mutu' : 'Quality control';
-  String get finishedAndReject => 'Quality Control';
-  String get finishedAndRejectBody => indonesian
-      ? 'Quality Control berperan memisahkan barang lolos dan barang reject. Barang lolos dilanjutkan ke operator produksi untuk dikemas, sedangkan barang reject dipindai di sini ke dalam box campuran reject, dicetakkan QR reject melalui printer thermal, dan dipantau di stok perbaikan.'
-      : 'Quality Control separates passed and rejected goods. Passed goods go to production operators for packing, while rejected goods are scanned here into a mixed reject box, printed with a reject QR on the thermal printer, and tracked in repair stock.';
-  String get scanRejectProduct =>
-      indonesian ? 'Scan produk reject' : 'Scan rejected product';
-  String get rejectPacking =>
-      indonesian ? 'Box campuran reject' : 'Mixed reject box';
-  String get noOpenRejectBox => indonesian
-      ? 'Belum ada box campuran reject yang sedang diisi.'
-      : 'No mixed reject box is being packed yet.';
-  String get sealRejectBox =>
-      indonesian ? 'Buat & cetak QR reject' : 'Create & print reject QR';
-  String get printRejectQr => indonesian ? 'Cetak QR' : 'Print QR';
-  String get repairStock => indonesian ? 'Stok perbaikan' : 'Repair stock';
-  String get repairStockBody => indonesian
-      ? 'Pindai atau masukkan QR box reject untuk mengubah tahap perbaikan.'
-      : 'Scan or enter the reject box QR to update its repair stage.';
-  String get noRepairBoxesYet => indonesian
-      ? 'Belum ada box di stok perbaikan.'
-      : 'No boxes in repair stock yet.';
-  String get waitingRepair =>
-      indonesian ? 'Menunggu perbaikan' : 'Waiting for repair';
-  String get repairingNow => indonesian ? 'Sedang diperbaiki' : 'In repair';
-  String get repairFinished =>
-      indonesian ? 'Selesai diperbaiki' : 'Repair finished';
-  String get rejectQrLabel =>
-      indonesian ? 'QR atau nomor box reject' : 'Reject QR or box number';
-  String get findRepair => indonesian ? 'Cari' : 'Find';
-  String get startRepair => indonesian ? 'Mulai perbaikan' : 'Start repair';
-  String get finishRepair =>
-      indonesian ? 'Selesai diperbaiki' : 'Finish repair';
-  String get returnToRepairStock =>
-      indonesian ? 'Kembali ke stok' : 'Return to stock';
+  String get qualityControl => _l.qualityControl;
+  String get finishedAndReject => _l.finishedAndReject;
+  String get finishedAndRejectBody => _l.finishedAndRejectBody;
+  String get scanRejectProduct => _l.scanRejectProduct;
+  String get rejectPacking => _l.rejectPacking;
+  String get noOpenRejectBox => _l.noOpenRejectBox;
+  String get sealRejectBox => _l.sealRejectBox;
+  String get printRejectQr => _l.printRejectQr;
+  String get repairStock => _l.repairStock;
+  String get repairStockBody => _l.repairStockBody;
+  String get noRepairBoxesYet => _l.noRepairBoxesYet;
+  String get waitingRepair => _l.waitingRepair;
+  String get repairingNow => _l.repairingNow;
+  String get repairFinished => _l.repairFinished;
+  String get rejectQrLabel => _l.rejectQrLabel;
+  String get findRepair => _l.findRepair;
+  String get startRepair => _l.startRepair;
+  String get finishRepair => _l.finishRepair;
+  String get returnToRepairStock => _l.returnToRepairStock;
   String rejectPackedInto(String boxNumber) => indonesian
       ? 'Masuk ke box campuran $boxNumber.'
       : 'Packed into mixed box $boxNumber.';
-  String get rejectScans => indonesian ? 'Scan reject' : 'Reject scans';
-  String get noRejectsYet => indonesian
-      ? 'Belum ada produk reject yang dipindai.'
-      : 'No rejected products have been scanned yet.';
-  String get oneReject => '1 reject';
-  String get rejectRecorded =>
-      indonesian ? 'Reject tercatat' : 'Reject recorded';
-  String get scanRejectTitle =>
-      indonesian ? 'Scan produk reject' : 'Scan rejected product';
+  String get rejectScans => _l.rejectScans;
+  String get noRejectsYet => _l.noRejectsYet;
+  String get oneReject => _l.oneReject;
+  String get rejectRecorded => _l.rejectRecorded;
+  String get scanRejectTitle => _l.scanRejectTitle;
   String rejectCount(int count) => '$count reject';
-  String get scanRejectHint => indonesian
-      ? 'Scan barang reject. Satu scan masuk ke box reject.'
-      : 'Scan a rejected item. One scan goes into the reject box.';
+  String get scanRejectHint => _l.scanRejectHint;
 
-  String get exportExcel => indonesian ? 'Ekspor Excel' : 'Export Excel';
-  String get totalFinished => indonesian ? 'Total selesai' : 'Total finished';
-  String get totalReject => indonesian ? 'Total reject' : 'Total rejected';
+  String get exportExcel => _l.exportExcel;
+  String get totalFinished => _l.totalFinished;
+  String get totalReject => _l.totalReject;
   String finishedRejectLine(int finished, int rejected) => indonesian
       ? 'Selesai $finished · Reject $rejected'
       : 'Finished $finished · Rejected $rejected';
-  String get excelFailed => indonesian
-      ? 'Laporan Excel gagal dibuat.'
-      : 'The Excel report could not be created.';
+  String get excelFailed => _l.excelFailed;
 
-  String get warehouse => indonesian ? 'Gudang' : 'Warehouse';
-  String get productionStock =>
-      indonesian ? 'Stok produksi' : 'Production stock';
+  String get warehouse => _l.warehouse;
+  String get productionStock => _l.productionStock;
   String stockMovement(int received, int shipped, int returned) => indonesian
       ? 'Diterima $received · Terkirim $shipped · Kembali $returned'
       : 'Received $received · Shipped $shipped · Returned $returned';
@@ -518,29 +395,22 @@ class AppStrings {
     'failed' => indonesian ? 'Gagal' : 'Failed',
     _ => status,
   };
-  String get inbound => 'Inbound';
-  String get noReceivedOrders => indonesian
-      ? 'Belum ada order yang diterima.'
-      : 'No orders have been received yet.';
+  String get inbound => _l.inbound;
+  String get noReceivedOrders => _l.noReceivedOrders;
   String boxFill(int received, int target) => indonesian
       ? 'Isi box $received / target $target'
       : 'Box content $received / target $target';
-  String get matches => indonesian ? 'Sesuai' : 'Matches';
-  String get notYetMatching => indonesian ? 'Belum sesuai' : 'Not matching yet';
-  String get scanInboundBox =>
-      indonesian ? 'Scan box inbound' : 'Scan inbound box';
-  String get outbound => 'Outbound';
-  String get buyerReturn => indonesian ? 'Pengembalian buyer' : 'Buyer return';
-  String get receipts => indonesian ? 'Penerimaan' : 'Receipts';
-  String get noBoxesReceived =>
-      indonesian ? 'Belum ada box yang diterima.' : 'No boxes received yet.';
-  String get warehouseSearch => indonesian ? 'Cari barang' : 'Search item';
-  String get warehouseSearchHint =>
-      indonesian ? 'Nama barang di gudang' : 'Item name in the warehouse';
-  String get warehouseSearchAction => indonesian ? 'Cari' : 'Search';
-  String get warehouseSearchWaiting => indonesian
-      ? 'Membaca box di gudang...'
-      : 'Reading the warehouse boxes...';
+  String get matches => _l.matches;
+  String get notYetMatching => _l.notYetMatching;
+  String get scanInboundBox => _l.scanInboundBox;
+  String get outbound => _l.outbound;
+  String get buyerReturn => _l.buyerReturn;
+  String get receipts => _l.receipts;
+  String get noBoxesReceived => _l.noBoxesReceived;
+  String get warehouseSearch => _l.warehouseSearch;
+  String get warehouseSearchHint => _l.warehouseSearchHint;
+  String get warehouseSearchAction => _l.warehouseSearchAction;
+  String get warehouseSearchWaiting => _l.warehouseSearchWaiting;
   String warehouseItemStock(String name, int quantity) => indonesian
       ? '$name berjumlah $quantity dalam stok gudang.'
       : '$name has $quantity in warehouse stock.';
@@ -549,47 +419,36 @@ class AppStrings {
       : 'This item is in $count ${count == 1 ? 'box' : 'boxes'}.';
   String warehouseBoxContent(String code, int quantity) =>
       indonesian ? '$code · isi $quantity' : '$code · $quantity inside';
-  String get warehouseItemMissing => indonesian
-      ? 'Barang itu tidak ada di stok gudang.'
-      : 'That item is not in warehouse stock.';
+  String get warehouseItemMissing => _l.warehouseItemMissing;
   String receivedLine(int received, int expected) => indonesian
       ? 'Diterima $received / $expected'
       : 'Received $received / $expected';
-  String get buyerName => indonesian ? 'Nama buyer' : 'Buyer name';
-  String get quantity => indonesian ? 'Jumlah' : 'Quantity';
-  String get save => indonesian ? 'Simpan' : 'Save';
-  String get scanOutboundBox =>
-      indonesian ? 'Scan box outbound' : 'Scan outbound box';
-  String get scanInboundBoxTitle =>
-      indonesian ? 'Scan box inbound' : 'Scan inbound box';
-  String get outboundHint => indonesian
-      ? 'Isi demand buyer, lalu scan box. Invoice dibuat saat isi box sama dengan demand.'
-      : 'Enter the buyer demand, then scan boxes. The invoice is created when the box content matches the demand.';
-  String get demandPcs => indonesian ? 'Demand (pcs)' : 'Demand (pcs)';
-  String get scanBox => indonesian ? 'Scan box' : 'Scan box';
+  String get buyerName => _l.buyerName;
+  String get quantity => _l.quantity;
+  String get save => _l.save;
+  String get scanOutboundBox => _l.scanOutboundBox;
+  String get scanInboundBoxTitle => _l.scanInboundBoxTitle;
+  String get outboundHint => _l.outboundHint;
+  String get demandPcs => _l.demandPcs;
+  String get scanBox => _l.scanBox;
   String scannedDemand(int scanned, int demand) => indonesian
       ? 'Discán $scanned / demand $demand'
       : 'Scanned $scanned / demand $demand';
-  String get createInvoice => indonesian ? 'Buat invoice' : 'Create invoice';
+  String get createInvoice => _l.createInvoice;
   String invoiceNumber(String number) => 'Invoice $number';
-  String get chooseProduct =>
-      indonesian ? 'Pilih produk.' : 'Choose a product.';
-  String get boxNotFound =>
-      indonesian ? 'Box tidak ditemukan.' : 'Box was not found.';
+  String get chooseProduct => _l.chooseProduct;
+  String get boxNotFound => _l.boxNotFound;
   String invoiceCreated(String number) =>
       indonesian ? 'Invoice $number dibuat.' : 'Invoice $number created.';
-  String get boxManifest => indonesian ? 'Manifes box' : 'Box manifest';
-  String get confirmReceipt =>
-      indonesian ? 'Konfirmasi penerimaan' : 'Confirm receipt';
-  String get receiptSaved => indonesian
-      ? 'Penerimaan disimpan. Stok diperbarui.'
-      : 'Receipt saved. Stock updated.';
+  String get boxManifest => _l.boxManifest;
+  String get confirmReceipt => _l.confirmReceipt;
+  String get receiptSaved => _l.receiptSaved;
   String manifestProgress(int target, int received, {required bool matches}) =>
       indonesian
       ? 'Target $target · diterima $received · ${matches ? this.matches : notYetMatching}'
       : 'Target $target · received $received · ${matches ? this.matches : notYetMatching}';
-  String get expectedQty => indonesian ? 'Jumlah diharapkan' : 'Expected qty';
-  String get boxNo => indonesian ? 'No. box' : 'Box no';
+  String get expectedQty => _l.expectedQty;
+  String get boxNo => _l.boxNo;
 
   String labelPrinted(String boxNumber, String woNumber, int quantity) =>
       indonesian

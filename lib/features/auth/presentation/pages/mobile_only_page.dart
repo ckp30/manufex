@@ -18,7 +18,7 @@ class MobileOnlyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       home: AppStringsHost(
-        strings: AppStrings(indonesian),
+        strings: AppStrings.fromBool(indonesian),
         child: const MobileOnlyPage(),
       ),
     );

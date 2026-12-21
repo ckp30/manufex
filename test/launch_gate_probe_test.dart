@@ -35,39 +35,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
   });
 
-  testWidgets('launch gate blocks web and desktop from starting the floor app', (
-    tester,
-  ) async {
-    var bootstrapped = false;
-    await tester.pumpWidget(
-      LaunchGate(
-        bootstrap: () async {
-          bootstrapped = true;
-        },
-        isWeb: true,
-      ),
-    );
-    await tester.pump();
+  testWidgets(
+    'launch gate blocks web and desktop from starting the floor app',
+    (tester) async {
+      var bootstrapped = false;
+      await tester.pumpWidget(
+        LaunchGate(
+          bootstrap: () async {
+            bootstrapped = true;
+          },
+          isWeb: true,
+        ),
+      );
+      await tester.pump();
 
-    expect(bootstrapped, isFalse);
-    expect(find.text('Hanya di perangkat ponsel'), findsOneWidget);
-    expect(
-      find.textContaining('Akses web dikhususkan untuk portal langganan'),
-      findsOneWidget,
-    );
+      expect(bootstrapped, isFalse);
+      expect(find.text('Hanya di perangkat ponsel'), findsOneWidget);
+      expect(
+        find.textContaining('Akses web dikhususkan untuk portal langganan'),
+        findsOneWidget,
+      );
 
-    await tester.pumpWidget(
-      LaunchGate(
-        bootstrap: () async {
-          bootstrapped = true;
-        },
-        isWeb: false,
-        platform: TargetPlatform.linux,
-      ),
-    );
-    await tester.pump();
+      await tester.pumpWidget(
+        LaunchGate(
+          bootstrap: () async {
+            bootstrapped = true;
+          },
+          isWeb: false,
+          platform: TargetPlatform.linux,
+        ),
+      );
+      await tester.pump();
 
-    expect(bootstrapped, isFalse);
-    expect(find.text('Hanya di perangkat ponsel'), findsOneWidget);
-  });
+      expect(bootstrapped, isFalse);
+      expect(find.text('Hanya di perangkat ponsel'), findsOneWidget);
+    },
+  );
 }

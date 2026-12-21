@@ -73,16 +73,22 @@ class _BomEditorPageState extends State<BomEditorPage> {
   List<BomLine> _lines = const [];
   List<BomIssue> _issues = const [];
   BomResult? _result;
+  StreamSubscription<void>? _directoryChanges;
 
   @override
   void initState() {
     super.initState();
     _id = widget.bomId;
+    _directoryChanges = _directory.changes.listen((_) {
+      if (!mounted || !_ready) return;
+      _recalculate();
+    });
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    unawaited(_directoryChanges?.cancel());
     _code.dispose();
     _version.dispose();
     _base.dispose();
@@ -125,7 +131,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
     _parentId = recipe.parentItemId;
     _parentCatalogId = recipe.parentCatalogId;
     _baseUomId = recipe.baseUomId;
-    _orderUomId = recipe.orderUomId.isEmpty ? recipe.baseUomId : recipe.orderUomId;
+    _orderUomId = recipe.orderUomId.isEmpty
+        ? recipe.baseUomId
+        : recipe.orderUomId;
     _orderTouched = recipe.orderQuantity != null;
     _status = recipe.status;
     _lines = [...recipe.lines];
@@ -183,7 +191,8 @@ class _BomEditorPageState extends State<BomEditorPage> {
       version: _version.text,
       baseQuantity: ScaledQuantity.tryParse(_base.text) ?? ScaledQuantity.zero,
       baseUomId: _baseUomId ?? '',
-      orderQuantity: ScaledQuantity.tryParse(_order.text) ?? ScaledQuantity.zero,
+      orderQuantity:
+          ScaledQuantity.tryParse(_order.text) ?? ScaledQuantity.zero,
       orderUomId: _orderUomId ?? _baseUomId ?? '',
       status: _status,
       notes: _notes.text,
@@ -460,9 +469,15 @@ class _BomEditorPageState extends State<BomEditorPage> {
           title: Text(_code.text.isEmpty ? copy.addFormula : _code.text),
           actions: [
             if (_ready && !_missing && _locked && _status == BomStatus.active)
-              TextButton(onPressed: _saving ? null : _deprecate, child: Text(copy.deprecate)),
+              TextButton(
+                onPressed: _saving ? null : _deprecate,
+                child: Text(copy.deprecate),
+              ),
             if (_ready && !_missing && _locked)
-              TextButton(onPressed: _saving ? null : _revise, child: Text(copy.revise)),
+              TextButton(
+                onPressed: _saving ? null : _revise,
+                child: Text(copy.revise),
+              ),
             if (_ready && !_missing && !_locked)
               TextButton(
                 key: const Key('bom-save'),
@@ -479,7 +494,10 @@ class _BomEditorPageState extends State<BomEditorPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   if (_locked) ...[
-                    Text(copy.lockedNote, style: const TextStyle(color: AppColors.amber)),
+                    Text(
+                      copy.lockedNote,
+                      style: const TextStyle(color: AppColors.amber),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   _header(copy),
@@ -498,7 +516,10 @@ class _BomEditorPageState extends State<BomEditorPage> {
                   const SizedBox(height: 6),
                   Text(
                     copy.quantityBasis,
-                    style: const TextStyle(color: AppColors.textMuted, height: 1.35),
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      height: 1.35,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (_lines.isEmpty)
@@ -518,10 +539,7 @@ class _BomEditorPageState extends State<BomEditorPage> {
                         onUp: () => _moveLine(index, -1),
                         onDown: () => _moveLine(index, 1),
                       ),
-                  if (!_locked) ...[
-                    const SizedBox(height: 8),
-                    _lineForm(copy),
-                  ],
+                  if (!_locked) ...[const SizedBox(height: 8), _lineForm(copy)],
                   const SizedBox(height: 16),
                   _preview(copy),
                 ],
@@ -635,7 +653,8 @@ class _BomEditorPageState extends State<BomEditorPage> {
             child: TextButton(
               onPressed: _locked
                   ? null
-                  : () => showUnitDialog(context: context, directory: _directory),
+                  : () =>
+                        showUnitDialog(context: context, directory: _directory),
               child: Text(copy.newUnit),
             ),
           ),
@@ -698,7 +717,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
         children: [
           BomChoice(
             label: copy.component,
-            value: item == null ? copy.chooseComponent : '${item.code} · ${item.name}',
+            value: item == null
+                ? copy.chooseComponent
+                : '${item.code} · ${item.name}',
             onTap: _pickLineItem,
           ),
           const SizedBox(height: 12),
@@ -713,7 +734,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
           const SizedBox(height: 12),
           BomChoice(
             label: copy.unit,
-            value: unit == null ? copy.unit : '${unit.code} · ${unit.name(copy.indonesian)}',
+            value: unit == null
+                ? copy.unit
+                : '${unit.code} · ${unit.name(copy.indonesian)}',
             onTap: item == null
                 ? null
                 : () => _pickUnit(
@@ -726,7 +749,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
           Row(
             children: [
               IconButton(
-                onPressed: _level <= 1 ? null : () => setState(() => _level -= 1),
+                onPressed: _level <= 1
+                    ? null
+                    : () => setState(() => _level -= 1),
                 icon: const Icon(Icons.remove),
               ),
               Text(
@@ -737,7 +762,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
                 ),
               ),
               IconButton(
-                onPressed: _level >= 20 ? null : () => setState(() => _level += 1),
+                onPressed: _level >= 20
+                    ? null
+                    : () => setState(() => _level += 1),
                 icon: const Icon(Icons.add),
               ),
               const SizedBox(width: 12),
@@ -745,7 +772,9 @@ class _BomEditorPageState extends State<BomEditorPage> {
                 child: TextField(
                   key: const Key('bom-line-scrap'),
                   controller: _lineScrap,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(labelText: copy.scrap),
                 ),
@@ -840,7 +869,10 @@ class _BomEditorPageState extends State<BomEditorPage> {
               messages: [for (final issue in result.issues) copy.issue(issue)],
             )
           else if (result.needs.isEmpty)
-            Text(copy.needsEmpty, style: const TextStyle(color: AppColors.textMuted))
+            Text(
+              copy.needsEmpty,
+              style: const TextStyle(color: AppColors.textMuted),
+            )
           else ...[
             for (final need in result.needs)
               if (!result.shortages.any((gap) => gap.itemId == need.itemId))
@@ -874,13 +906,18 @@ class _BomEditorPageState extends State<BomEditorPage> {
             if (result.shortages.isEmpty)
               Text(
                 copy.stockCovers,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
               )
             else
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
-                  onPressed: _id == null ? null : () => _saveShortageNote(result),
+                  onPressed: _id == null
+                      ? null
+                      : () => _saveShortageNote(result),
                   child: Text(copy.saveShortageNote),
                 ),
               ),
@@ -921,12 +958,14 @@ class _BomEditorPageState extends State<BomEditorPage> {
   String _warning(BomCopy copy, BomWarning warning) {
     final subject = warning.subject;
     return switch (warning.code) {
-      'draft_not_exploded' => copy.indonesian
-          ? '$subject punya formula draf. Bahan penyusunnya belum dihitung sampai formula itu aktif.'
-          : '$subject has a draft formula. Its components are not counted until that formula is active.',
-      'multiple_active' => copy.indonesian
-          ? '$subject punya lebih dari satu formula aktif. Yang terbaru yang dipakai.'
-          : '$subject has more than one active formula. The latest one is used.',
+      'draft_not_exploded' =>
+        copy.indonesian
+            ? '$subject punya formula draf. Bahan penyusunnya belum dihitung sampai formula itu aktif.'
+            : '$subject has a draft formula. Its components are not counted until that formula is active.',
+      'multiple_active' =>
+        copy.indonesian
+            ? '$subject punya lebih dari satu formula aktif. Yang terbaru yang dipakai.'
+            : '$subject has more than one active formula. The latest one is used.',
       _ => warning.code,
     };
   }
@@ -991,20 +1030,33 @@ class _LineTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${copy.grossForBase}: ${gross.format(decimalComma: copy.indonesian)} ${unit?.code ?? ''}',
-              style: const TextStyle(color: AppColors.mint, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                color: AppColors.mint,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if (!locked)
               Row(
                 children: [
-                  IconButton(onPressed: onUp, icon: const Icon(Icons.arrow_upward, size: 18)),
+                  IconButton(
+                    onPressed: onUp,
+                    icon: const Icon(Icons.arrow_upward, size: 18),
+                  ),
                   IconButton(
                     onPressed: onDown,
                     icon: const Icon(Icons.arrow_downward, size: 18),
                   ),
-                  IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_outlined, size: 18)),
+                  IconButton(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                  ),
                   IconButton(
                     onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline, color: AppColors.rose, size: 18),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.rose,
+                      size: 18,
+                    ),
                   ),
                 ],
               ),
