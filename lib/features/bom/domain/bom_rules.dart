@@ -36,8 +36,9 @@ abstract final class BomRules {
     } else if (nameId.trim().length > 80 || nameEn.trim().length > 80) {
       issues.add(const BomIssue('name_too_long'));
     }
-    if (dimension == null)
+    if (dimension == null) {
       issues.add(const BomIssue('unit_dimension_required'));
+    }
     if (factor == null || !factor.isPositive) {
       issues.add(const BomIssue('unit_factor_invalid'));
     }

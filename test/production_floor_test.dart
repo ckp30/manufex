@@ -544,14 +544,13 @@ WorkOrderModel _order({
 }
 
 class _FakePrinter implements BoxLabelPrinter {
-  _FakePrinter({this.isConnected = true, this.connectedName = 'Fake Printer'});
   final printed = <ProductionLabel>[];
 
   @override
-  final bool isConnected;
+  bool get isConnected => true;
 
   @override
-  final String? connectedName;
+  String? get connectedName => 'Fake Printer';
 
   @override
   Future<bool> ensureConnected({bool promptToEnable = false}) async =>
