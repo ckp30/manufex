@@ -1,5 +1,7 @@
 # Manufex
 
+![Manufex — visual repo](docs/manufex-repo-visual.svg)
+
 Aplikasi Flutter untuk lantai produksi, gudang, kendali mutu, dan inventory. Operator menghitung unit ke box lewat scan barcode, menyegel box penuh, lalu mencetak label QR ke printer thermal Bluetooth. Peran lain mengelola katalog/BOM, penerimaan gudang, reject/repair, dan stok bahan.
 
 Data operasional disimpan lokal di Hive (local-first) dan disinkronkan ke Supabase saat online. Login lantai memakai akun demo. Portal langganan (web) memakai Google Auth untuk profil perusahaan dan undangan karyawan.

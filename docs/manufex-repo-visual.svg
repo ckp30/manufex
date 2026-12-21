@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#12263a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <style>
+      .title{font:700 42px Inter,Arial,sans-serif;fill:#f8fafc;}
+      .sub{font:400 18px Inter,Arial,sans-serif;fill:#93c5fd;}
+      .card{fill:#172554;stroke:#334155;stroke-width:1.5;rx:18;ry:18;}
+      .card2{fill:#111c34;stroke:#334155;stroke-width:1.5;rx:18;ry:18;}
+      .name{font:700 20px Inter,Arial,sans-serif;fill:#f1f5f9;}
+      .desc{font:400 14px Inter,Arial,sans-serif;fill:#cbd5e1;}
+      .small{font:600 13px Inter,Arial,sans-serif;fill:#67e8f9;}
+      .centerTitle{font:700 28px Inter,Arial,sans-serif;fill:#f8fafc;}
+      .centerDesc{font:400 15px Inter,Arial,sans-serif;fill:#cbd5e1;}
+      .layer{font:700 18px Inter,Arial,sans-serif;fill:#e2e8f0;}
+      .layerDesc{font:400 14px Inter,Arial,sans-serif;fill:#94a3b8;}
+    </style>
+  </defs>
+  <rect width="1400" height="900" fill="url(#bg)"/>
+  <circle cx="1120" cy="120" r="220" fill="#22d3ee" opacity="0.07"/>
+  <circle cx="220" cy="760" r="260" fill="#6366f1" opacity="0.08"/>
+  <text x="70" y="78" class="title">MANUFEX</text>
+  <text x="70" y="110" class="sub">Manufacturing Execution System — Flutter local-first app + Supabase sync</text>
+  <rect x="520" y="180" width="360" height="360" rx="28" fill="#0f1b33" stroke="url(#accent)" stroke-width="2.5" filter="url(#glow)"/>
+  <rect x="610" y="220" width="180" height="250" rx="24" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+  <rect x="625" y="245" width="150" height="185" rx="10" fill="#0b1220"/>
+  <text x="700" y="290" text-anchor="middle" class="small">MANUFEX</text>
+  <text x="700" y="330" text-anchor="middle" class="desc">Scan QR</text>
+  <text x="700" y="355" text-anchor="middle" class="desc">Coachmark</text>
+  <text x="700" y="380" text-anchor="middle" class="desc">Role-based flow</text>
+  <text x="700" y="405" text-anchor="middle" class="desc">Offline-first</text>
+  <circle cx="700" cy="450" r="10" fill="#334155"/>
+  <text x="700" y="520" text-anchor="middle" class="centerTitle">Flutter App</text>
+  <text x="700" y="548" text-anchor="middle" class="centerDesc">Hive local DB • RBAC • Bluetooth printer • Guided tour</text>
+
+  <!-- connectors -->
+  <line x1="520" y1="280" x2="360" y2="220" stroke="#475569" stroke-width="2"/>
+  <line x1="520" y1="360" x2="340" y2="360" stroke="#475569" stroke-width="2"/>
+  <line x1="520" y1="440" x2="360" y2="520" stroke="#475569" stroke-width="2"/>
+  <line x1="880" y1="280" x2="1040" y2="220" stroke="#475569" stroke-width="2"/>
+  <line x1="880" y1="360" x2="1060" y2="360" stroke="#475569" stroke-width="2"/>
+  <line x1="880" y1="440" x2="1040" y2="520" stroke="#475569" stroke-width="2"/>
+  <line x1="700" y1="540" x2="700" y2="610" stroke="#475569" stroke-width="2"/>
+
+  <!-- left cards -->
+  <g filter="url(#glow)">
+    <rect class="card" x="70" y="160" width="290" height="110"/>
+    <text x="95" y="195" class="name">Production</text>
+    <text x="95" y="220" class="desc">Scan produk, box QR label,</text>
+    <text x="95" y="242" class="desc">target batch, printer Bluetooth</text>
+  </g>
+  <g filter="url(#glow)">
+    <rect class="card" x="50" y="305" width="290" height="110"/>
+    <text x="75" y="340" class="name">Quality Control</text>
+    <text x="75" y="365" class="desc">Inspeksi, observasi, disposisi,</text>
+    <text x="75" y="387" class="desc">reject/repair flow</text>
+  </g>
+  <g filter="url(#glow)">
+    <rect class="card" x="70" y="470" width="290" height="110"/>
+    <text x="95" y="505" class="name">Warehouse</text>
+    <text x="95" y="530" class="desc">Inbound scan, receipt,</text>
+    <text x="95" y="552" class="desc">stock &amp; outbound handoff</text>
+  </g>
+
+  <!-- right cards -->
+  <g filter="url(#glow)">
+    <rect class="card" x="1040" y="160" width="290" height="110"/>
+    <text x="1065" y="195" class="name">PPIC</text>
+    <text x="1065" y="220" class="desc">MRP, purchase request,</text>
+    <text x="1065" y="242" class="desc">work order planning/release</text>
+  </g>
+  <g filter="url(#glow)">
+    <rect class="card" x="1060" y="305" width="290" height="110"/>
+    <text x="1085" y="340" class="name">Sales</text>
+    <text x="1085" y="365" class="desc">Order tracking, kebutuhan kirim,</text>
+    <text x="1085" y="387" class="desc">handoff ke warehouse</text>
+  </g>
+  <g filter="url(#glow)">
+    <rect class="card" x="1040" y="470" width="290" height="110"/>
+    <text x="1065" y="505" class="name">Inventory / BOM</text>
+    <text x="1065" y="530" class="desc">Item master, stok, formula,</text>
+    <text x="1065" y="552" class="desc">kebutuhan material</text>
+  </g>
+
+  <!-- bottom card -->
+  <g filter="url(#glow)">
+    <rect class="card" x="555" y="610" width="290" height="95"/>
+    <text x="700" y="648" text-anchor="middle" class="name">Admin / Catalog</text>
+    <text x="700" y="676" text-anchor="middle" class="desc">Produk, barcode, WO, user/tenant</text>
+  </g>
+
+  <!-- data layer -->
+  <g filter="url(#glow)">
+    <rect class="card2" x="120" y="760" width="1160" height="95"/>
+    <text x="170" y="800" class="layer">Data &amp; Integration Layer</text>
+    <text x="170" y="828" class="layerDesc">Hive local storage (offline-first)  ↔  Supabase sync/RLS/entitlement  ↔  Bluetooth label printer  ↔  QR scan/label workflow</text>
+    <circle cx="1225" cy="807" r="8" fill="#22d3ee"/>
+    <text x="1205" y="812" text-anchor="end" class="small">RBAC per role</text>
+  </g>
+</svg>
