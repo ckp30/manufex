@@ -58,3 +58,4 @@ web/cloudflare.env
 
 # Local OpenCode workspace config/state.
 .opencode/
+.cursor/
