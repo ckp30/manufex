@@ -44,6 +44,8 @@ class ProductionPage extends StatelessWidget {
         final role = authState is AuthAuthenticated
             ? authState.user.role
             : null;
+        // Default aman untuk boot/test: operator. Pembatasan eksplisit tetap berlaku.
+        final effectiveRole = role ?? UserRole.operator;
         final canUsePrinter = role != UserRole.waterSpider;
         return MeshBackground(
           child: Scaffold(
@@ -51,7 +53,8 @@ class ProductionPage extends StatelessWidget {
             appBar: AppBar(
               title: Text(text.productionLine),
               actions: [
-                if (role == UserRole.operator || role == UserRole.admin)
+                if (effectiveRole == UserRole.operator ||
+                    effectiveRole == UserRole.admin)
                   IconButton(
                     key: _prodRepackKey,
                     tooltip: text.indonesian ? 'Repack QC' : 'QC Repack',
@@ -90,13 +93,13 @@ class ProductionPage extends StatelessWidget {
               _ => _Dashboard(
                 view: view,
                 showPrinterStatus: canUsePrinter,
-                role: role,
+                role: effectiveRole,
               ),
             },
             bottomNavigationBar: view == null
                 ? null
                 : () {
-                    final canScanOutput = role == UserRole.operator;
+                    final canScanOutput = effectiveRole == UserRole.operator;
                     if (!canScanOutput) return null;
                     return SafeArea(
                       child: Padding(

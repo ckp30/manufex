@@ -159,6 +159,10 @@ void main() {
 
     bloc.add(const ProductionStarted());
     await bloc.stream.firstWhere((state) => state is ProductionReady);
+    bloc.add(const ProductionPrinterSyncRequested());
+    await bloc.stream.firstWhere(
+      (state) => state is ProductionReady && state.view.printerConnected,
+    );
     bloc.add(const IncrementProduct());
     final counting = await bloc.stream.firstWhere(
       (state) =>
@@ -540,16 +544,18 @@ WorkOrderModel _order({
 }
 
 class _FakePrinter implements BoxLabelPrinter {
+  _FakePrinter({this.isConnected = true, this.connectedName = 'Fake Printer'});
   final printed = <ProductionLabel>[];
 
   @override
-  bool get isConnected => false;
+  final bool isConnected;
 
   @override
-  String? get connectedName => null;
+  final String? connectedName;
 
   @override
-  Future<bool> ensureConnected({bool promptToEnable = false}) async => false;
+  Future<bool> ensureConnected({bool promptToEnable = false}) async =>
+      isConnected;
 
   @override
   Future<NearbyPrinterScan> nearbyPrinters({bool promptToEnable = false}) {
