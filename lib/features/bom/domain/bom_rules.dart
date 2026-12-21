@@ -24,7 +24,11 @@ abstract final class BomRules {
       issues.add(const BomIssue('code_required'));
     } else if (!codePattern.hasMatch(trimmed)) {
       issues.add(const BomIssue('code_invalid'));
-    } else if (_codeTaken(trimmed, id, existing.map((unit) => (unit.id, unit.code)))) {
+    } else if (_codeTaken(
+      trimmed,
+      id,
+      existing.map((unit) => (unit.id, unit.code)),
+    )) {
       issues.add(const BomIssue('code_taken'));
     }
     if (nameId.trim().isEmpty || nameEn.trim().isEmpty) {
@@ -32,13 +36,16 @@ abstract final class BomRules {
     } else if (nameId.trim().length > 80 || nameEn.trim().length > 80) {
       issues.add(const BomIssue('name_too_long'));
     }
-    if (dimension == null) issues.add(const BomIssue('unit_dimension_required'));
+    if (dimension == null)
+      issues.add(const BomIssue('unit_dimension_required'));
     if (factor == null || !factor.isPositive) {
       issues.add(const BomIssue('unit_factor_invalid'));
     }
     if (id != null && inUse) {
       final current = existing.where((unit) => unit.id == id).firstOrNull;
-      if (current != null && dimension != null && current.dimension != dimension) {
+      if (current != null &&
+          dimension != null &&
+          current.dimension != dimension) {
         issues.add(const BomIssue('unit_in_use'));
       }
     }
@@ -88,7 +95,8 @@ abstract final class BomRules {
     if (id != null) {
       final referenced = boms.any(
         (bom) =>
-            bom.parentItemId == id || bom.lines.any((line) => line.itemId == id),
+            bom.parentItemId == id ||
+            bom.lines.any((line) => line.itemId == id),
       );
       final current = existing.where((item) => item.id == id).firstOrNull;
       if (referenced && current != null) {
@@ -163,14 +171,16 @@ abstract final class BomRules {
     final parentUnit = parent == null ? null : snapshot.unit(parent.baseUomId);
     if (recipe.baseUomId.isEmpty || baseUnit == null) {
       issues.add(const BomIssue('base_uom_missing'));
-    } else if (parentUnit != null && baseUnit.dimension != parentUnit.dimension) {
+    } else if (parentUnit != null &&
+        baseUnit.dimension != parentUnit.dimension) {
       issues.add(const BomIssue('base_uom_mismatch'));
     }
     if (recipe.orderUomId.isNotEmpty) {
       final orderUnit = snapshot.unit(recipe.orderUomId);
       if (orderUnit == null) {
         issues.add(const BomIssue('order_uom_missing'));
-      } else if (baseUnit != null && orderUnit.dimension != baseUnit.dimension) {
+      } else if (baseUnit != null &&
+          orderUnit.dimension != baseUnit.dimension) {
         issues.add(const BomIssue('order_uom_mismatch'));
       }
     }
@@ -230,7 +240,10 @@ abstract final class BomRules {
     return issues;
   }
 
-  static List<BomIssue> _structure(BillOfMaterials recipe, BomSnapshot snapshot) {
+  static List<BomIssue> _structure(
+    BillOfMaterials recipe,
+    BomSnapshot snapshot,
+  ) {
     final issues = <BomIssue>[];
     for (final node in indentLines(recipe.lines)) {
       _walkStructure(node, snapshot, recipe.id, issues);
@@ -244,7 +257,8 @@ abstract final class BomRules {
     String recipeId,
     List<BomIssue> issues,
   ) {
-    if (node.children.isNotEmpty && _hasOwnRecipe(node.line.itemId, snapshot, recipeId)) {
+    if (node.children.isNotEmpty &&
+        _hasOwnRecipe(node.line.itemId, snapshot, recipeId)) {
       final item = snapshot.item(node.line.itemId);
       issues.add(BomIssue('inline_and_nested', subject: item?.code ?? ''));
     }
@@ -253,7 +267,11 @@ abstract final class BomRules {
     }
   }
 
-  static bool _hasOwnRecipe(String itemId, BomSnapshot snapshot, String recipeId) {
+  static bool _hasOwnRecipe(
+    String itemId,
+    BomSnapshot snapshot,
+    String recipeId,
+  ) {
     for (final bom in snapshot.boms) {
       if (bom.id == recipeId) continue;
       if (bom.parentItemId != itemId) continue;
@@ -292,7 +310,10 @@ abstract final class BomRules {
     return dfs(recipe.assemblyId);
   }
 
-  static bool _versionTaken(BillOfMaterials recipe, List<BillOfMaterials> boms) {
+  static bool _versionTaken(
+    BillOfMaterials recipe,
+    List<BillOfMaterials> boms,
+  ) {
     final version = recipe.version.trim().toLowerCase();
     for (final bom in boms) {
       if (bom.id == recipe.id) continue;

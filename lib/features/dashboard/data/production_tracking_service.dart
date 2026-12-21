@@ -135,8 +135,12 @@ class ProductionTrackingService {
     }
 
     mergedOrders.sort((a, b) {
-      final ai = remote.orders.indexWhere((o) => o.workOrderId == a.workOrderId);
-      final bi = remote.orders.indexWhere((o) => o.workOrderId == b.workOrderId);
+      final ai = remote.orders.indexWhere(
+        (o) => o.workOrderId == a.workOrderId,
+      );
+      final bi = remote.orders.indexWhere(
+        (o) => o.workOrderId == b.workOrderId,
+      );
       if (ai != -1 && bi != -1) return ai.compareTo(bi);
       if (ai != -1) return -1;
       if (bi != -1) return 1;
@@ -156,7 +160,8 @@ class ProductionTrackingService {
       dailyOrderCount: remote.dailyOrderCount > local.dailyOrderCount
           ? remote.dailyOrderCount
           : local.dailyOrderCount,
-      dailyTargetQuantity: remote.dailyTargetQuantity > local.dailyTargetQuantity
+      dailyTargetQuantity:
+          remote.dailyTargetQuantity > local.dailyTargetQuantity
           ? remote.dailyTargetQuantity
           : local.dailyTargetQuantity,
       dailyProducedQuantity:

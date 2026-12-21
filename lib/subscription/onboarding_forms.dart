@@ -51,7 +51,9 @@ class AccountIdentity extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                named ? '${account.roleLabel} · ${account.email}' : account.roleLabel,
+                named
+                    ? '${account.roleLabel} · ${account.email}'
+                    : account.roleLabel,
                 style: const TextStyle(color: AppColors.textMuted),
               ),
             ],
@@ -223,8 +225,7 @@ class _EmployeePasswordFormState extends State<EmployeePasswordForm> {
       return _Step(
         kicker: 'Langkah 2 · Unduh aplikasi',
         title: 'Kata sandi siap',
-        body:
-            'Unduh aplikasi Manufex, lalu masuk dengan NIK / nomor induk karyawan dan kata sandi yang baru dibuat.',
+        body: 'Unduh aplikasi Manufex, lalu masuk dengan NIK / nomor induk karyawan dan kata sandi yang baru dibuat.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -252,8 +253,7 @@ class _EmployeePasswordFormState extends State<EmployeePasswordForm> {
     return _Step(
       kicker: 'Langkah 1 · Buat kata sandi',
       title: 'Buat kata sandi baru',
-      body:
-          'Setelah kata sandi tersimpan, unduh aplikasi dari tautan di email atau dari langkah berikutnya.',
+      body: 'Setelah kata sandi tersimpan, unduh aplikasi dari tautan di email atau dari langkah berikutnya.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -266,7 +266,9 @@ class _EmployeePasswordFormState extends State<EmployeePasswordForm> {
               suffixIcon: IconButton(
                 onPressed: () => setState(() => _obscure = !_obscure),
                 icon: Icon(
-                  _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
               ),
             ),

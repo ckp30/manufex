@@ -32,10 +32,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) async {
     try {
-      final user = await _authenticate(
-        username: username,
-        password: password,
-      );
+      final user = await _authenticate(username: username, password: password);
       await _localDataSource.persistSession(user);
       return Right(user.toEntity());
     } on AuthException catch (error) {

@@ -262,7 +262,9 @@ class WarehouseReceiptSync {
       } catch (error, stackTrace) {
         final message =
             'Sinkronisasi gudang gagal. ${summarizeSyncError(error, entity: 'warehouse_receipts')}';
-        debugPrint('Warehouse receipt sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+        debugPrint(
+          'Warehouse receipt sync failed: ${sanitizeErrorForLog(error)}\n$stackTrace',
+        );
         _health?.reportIssue(SyncIssue(scope: _scope, message: message));
         _scheduleRetry(message);
       }

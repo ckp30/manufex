@@ -19,10 +19,7 @@ class _StudioInsightsAgentPanelState extends State<StudioInsightsAgentPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final view = _agent.buildView(
-      snapshot: widget.snapshot,
-      prompt: _selected,
-    );
+    final view = _agent.buildView(snapshot: widget.snapshot, prompt: _selected);
 
     return Material(
       color: AppColors.surface,
@@ -115,7 +112,7 @@ class _InsightVisual extends StatelessWidget {
                 final wide = constraints.maxWidth >= 680;
                 final itemWidth = wide
                     ? (constraints.maxWidth - 12 * (view.metrics.length - 1)) /
-                        view.metrics.length
+                          view.metrics.length
                     : (constraints.maxWidth - 12) / 2;
                 return Wrap(
                   spacing: 12,

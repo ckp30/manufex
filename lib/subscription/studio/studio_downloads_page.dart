@@ -94,10 +94,7 @@ class StudioDownloadsPage extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 12),
-                _Step(
-                  index: '1',
-                  text: 'Daftarkan karyawan di menu Karyawan.',
-                ),
+                _Step(index: '1', text: 'Daftarkan karyawan di menu Karyawan.'),
                 _Step(
                   index: '2',
                   text: 'Karyawan membuka tautan email dan membuat kata sandi.',

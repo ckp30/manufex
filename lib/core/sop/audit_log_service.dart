@@ -80,11 +80,7 @@ class AuditLogService {
       summary: summary,
       createdAt: _clock(),
     );
-    await _store.upsert(
-      SopStoreKeys.auditLogs,
-      entry.toJson(),
-      idField: 'id',
-    );
+    await _store.upsert(SopStoreKeys.auditLogs, entry.toJson(), idField: 'id');
     return entry;
   }
 }

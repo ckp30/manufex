@@ -113,7 +113,8 @@ class _ItemDialogState extends State<_ItemDialog> {
       baseUomId: _uomId ?? '',
       description: _description.text,
       active: _active,
-      stock: ScaledQuantity.tryParse(_stock.text) ?? ScaledQuantity.fromUnits(-1),
+      stock:
+          ScaledQuantity.tryParse(_stock.text) ?? ScaledQuantity.fromUnits(-1),
     );
     final issues = widget.directory.inspectItem(input);
     if (issues.isNotEmpty) {
@@ -171,7 +172,10 @@ class _ItemDialogState extends State<_ItemDialog> {
               const SizedBox(height: 12),
               Text(
                 copy.category,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
               ),
               Wrap(
                 spacing: 8,
@@ -189,7 +193,10 @@ class _ItemDialogState extends State<_ItemDialog> {
               const SizedBox(height: 12),
               Text(
                 copy.itemKind,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
               ),
               Wrap(
                 spacing: 8,
@@ -201,7 +208,10 @@ class _ItemDialogState extends State<_ItemDialog> {
                       onSelected: (_) => setState(() {
                         _kind = kind;
                         if (widget.item == null) {
-                          _code.text = widget.directory.nextItemCode(_sector, _kind);
+                          _code.text = widget.directory.nextItemCode(
+                            _sector,
+                            _kind,
+                          );
                         }
                       }),
                     ),
@@ -247,10 +257,7 @@ class _ItemDialogState extends State<_ItemDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: Text(copy.cancel),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(copy.save),
-        ),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(copy.save)),
       ],
     );
   }
@@ -268,9 +275,7 @@ class _UnitDialog extends StatefulWidget {
 
 class _UnitDialogState extends State<_UnitDialog> {
   late final _code = TextEditingController(text: widget.unit?.code ?? '');
-  late final _name = TextEditingController(
-    text: widget.unit?.nameId ?? '',
-  );
+  late final _name = TextEditingController(text: widget.unit?.nameId ?? '');
   late final _factor = TextEditingController(
     text: widget.unit?.factorToBase.format() ?? '',
   );
@@ -353,7 +358,9 @@ class _UnitDialogState extends State<_UnitDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _factor,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: copy.factor,
@@ -367,7 +374,10 @@ class _UnitDialogState extends State<_UnitDialog> {
               const SizedBox(height: 8),
               Text(
                 copy.decimalHint,
-                style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
+                style: const TextStyle(
+                  color: AppColors.textFaint,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 8),
               BomIssueList(
@@ -382,10 +392,7 @@ class _UnitDialogState extends State<_UnitDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: Text(copy.cancel),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(copy.save),
-        ),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(copy.save)),
       ],
     );
   }

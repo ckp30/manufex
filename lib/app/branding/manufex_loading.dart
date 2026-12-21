@@ -102,7 +102,9 @@ class _ManufexLoadingState extends State<ManufexLoading>
               ),
             ),
             if (widget.label != null) ...[
-              SizedBox(height: widget.size == ManufexLoadingSize.hero ? 22 : 14),
+              SizedBox(
+                height: widget.size == ManufexLoadingSize.hero ? 22 : 14,
+              ),
               Opacity(
                 opacity: 0.55 + (0.45 * ((math.sin(t * math.pi * 2) + 1) / 2)),
                 child: Text(
@@ -140,10 +142,7 @@ class ManufexLoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = Center(
-      child: ManufexLoading(
-        size: ManufexLoadingSize.hero,
-        label: label,
-      ),
+      child: ManufexLoading(size: ManufexLoadingSize.hero, label: label),
     );
     if (!background) return body;
     return DecoratedBox(

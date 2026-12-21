@@ -127,12 +127,7 @@ class _EmployeeLogin {
   }
 
   UserModel toUserModel() {
-    return UserModel(
-      id: id,
-      name: name,
-      username: employeeNumber,
-      role: role,
-    );
+    return UserModel(id: id, name: name, username: employeeNumber, role: role);
   }
 }
 

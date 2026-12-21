@@ -62,10 +62,13 @@ class SupabaseRemoteApi implements RemoteTableApi {
   }
 
   @override
-  Future<Map<String, dynamic>?> upsert(String table, Map<String, dynamic> row) async {
+  Future<Map<String, dynamic>?> upsert(
+    String table,
+    Map<String, dynamic> row,
+  ) async {
     final conflict = switch (table) {
-      SupabaseTables.unitsOfMeasure || SupabaseTables.labelTemplates =>
-        'subscription_account_id,id',
+      SupabaseTables.unitsOfMeasure ||
+      SupabaseTables.labelTemplates => 'subscription_account_id,id',
       _ => 'id',
     };
     final result = await _gateway.client

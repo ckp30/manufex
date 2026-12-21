@@ -197,7 +197,10 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                 copy.stockLine(quantity, unitCode),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 8),
               InventoryStockBadge(item: item, unitCode: unitCode),
@@ -210,7 +213,9 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
             children: [
               _CircleAction(
                 icon: Icons.remove_rounded,
-                onPressed: item.stock.isZero || _busy ? null : () => _adjust(item, -1),
+                onPressed: item.stock.isZero || _busy
+                    ? null
+                    : () => _adjust(item, -1),
               ),
               Expanded(
                 child: Column(
@@ -226,7 +231,10 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                       child: Text(
                         unitCode.isEmpty ? quantity : '$quantity $unitCode',
                         maxLines: 1,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -247,7 +255,10 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(copy.code, style: const TextStyle(color: AppColors.textMuted)),
+                    Text(
+                      copy.code,
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       item.code,

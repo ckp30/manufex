@@ -144,10 +144,12 @@ class _BomPickerSheetState<T> extends State<_BomPickerSheet<T>> {
   Widget build(BuildContext context) {
     final copy = BomCopy.of(context);
     final needle = _query.text.trim().toLowerCase();
-    final shown = widget.options.where((option) {
-      if (needle.isEmpty) return true;
-      return widget.label(option).toLowerCase().contains(needle);
-    }).toList(growable: false);
+    final shown = widget.options
+        .where((option) {
+          if (needle.isEmpty) return true;
+          return widget.label(option).toLowerCase().contains(needle);
+        })
+        .toList(growable: false);
     final height = MediaQuery.sizeOf(context).height * 0.72;
     return SafeArea(
       child: SizedBox(

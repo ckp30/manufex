@@ -64,7 +64,8 @@ class _BomAdminSectionState extends State<BomAdminSection> {
   }
 
   String _parentLabel(BillOfMaterials recipe) {
-    if (recipe.parentCatalogId.isNotEmpty && sl.isRegistered<CatalogService>()) {
+    if (recipe.parentCatalogId.isNotEmpty &&
+        sl.isRegistered<CatalogService>()) {
       for (final product in sl<CatalogService>().list()) {
         if (product.id == recipe.parentCatalogId) return product.name;
       }
@@ -130,7 +131,8 @@ class _BomAdminSectionState extends State<BomAdminSection> {
 
   void _show(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -157,9 +159,11 @@ class _BomAdminSectionState extends State<BomAdminSection> {
   }
 
   Widget _formulas(BomCopy copy) {
-    final shown = _recipes.where((recipe) {
-      return _status == null || recipe.status == _status;
-    }).toList(growable: false);
+    final shown = _recipes
+        .where((recipe) {
+          return _status == null || recipe.status == _status;
+        })
+        .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -192,7 +196,10 @@ class _BomAdminSectionState extends State<BomAdminSection> {
         ),
         const SizedBox(height: 12),
         if (shown.isEmpty)
-          Text(copy.emptyFormulas, style: const TextStyle(color: AppColors.textMuted))
+          Text(
+            copy.emptyFormulas,
+            style: const TextStyle(color: AppColors.textMuted),
+          )
         else
           for (final recipe in shown) ...[
             _RecipeCard(
@@ -206,7 +213,6 @@ class _BomAdminSectionState extends State<BomAdminSection> {
       ],
     );
   }
-
 }
 
 class _RecipeCard extends StatelessWidget {
@@ -260,7 +266,10 @@ class _RecipeCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       '${copy.statusLabel(recipe.status)} · ${recipe.lines.length}',
-                      style: TextStyle(color: tone, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: tone,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -277,4 +286,3 @@ class _RecipeCard extends StatelessWidget {
     );
   }
 }
-

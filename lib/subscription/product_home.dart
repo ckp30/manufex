@@ -549,9 +549,15 @@ class _Outcomes extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       ('Hitung per unit', 'Setiap barcode terdaftar menambah satu isi box.'),
-      ('Segel dan label', 'Box penuh disegel, diberi QR, dan siap dicetak thermal.'),
+      (
+        'Segel dan label',
+        'Box penuh disegel, diberi QR, dan siap dicetak thermal.',
+      ),
       ('Mutu', 'Hasil produksi, tolakan, dan laporan kualitas tercatat rapi.'),
-      ('Gudang', 'Penerimaan tercatat lengkap, termasuk alasan jika ada selisih.'),
+      (
+        'Gudang',
+        'Penerimaan tercatat lengkap, termasuk alasan jika ada selisih.',
+      ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1048,11 +1054,7 @@ class WebAppBlockedBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.smartphone_rounded,
-              color: AppColors.amber,
-              size: 22,
-            ),
+            Icon(Icons.smartphone_rounded, color: AppColors.amber, size: 22),
             SizedBox(width: 12),
             Expanded(
               child: Text(

@@ -62,7 +62,9 @@ class _TotalRow extends StatelessWidget {
     final name = total.productName.trim();
     final target = total.targetQuantity;
     final scanned = total.scannedQuantity;
-    final progressLabel = target > 0 ? '$scanned / $target pcs' : '$scanned pcs';
+    final progressLabel = target > 0
+        ? '$scanned / $target pcs'
+        : '$scanned pcs';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

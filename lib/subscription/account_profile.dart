@@ -268,8 +268,7 @@ const portalAccountRoles = <String, String>{
 };
 
 /// True when the portal role may manage employees and company profile.
-bool portalCanManageCompany(String role) =>
-    role == 'owner' || role == 'admin';
+bool portalCanManageCompany(String role) => role == 'owner' || role == 'admin';
 
 /// True when the portal role may edit payment / plan billing details.
 bool portalCanManageBilling(String role) =>

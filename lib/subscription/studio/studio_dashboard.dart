@@ -146,10 +146,7 @@ class _StudioDashboardPageState extends State<StudioDashboardPage>
             }
             return Column(
               children: [
-                for (final card in cards) ...[
-                  card,
-                  const SizedBox(height: 12),
-                ],
+                for (final card in cards) ...[card, const SizedBox(height: 12)],
               ],
             );
           },
@@ -190,8 +187,7 @@ class _StudioDashboardPageState extends State<StudioDashboardPage>
                     children: [
                       FilledButton.icon(
                         onPressed: portal.canRegister
-                            ? () =>
-                                  portal.openStudio(StudioSection.employees)
+                            ? () => portal.openStudio(StudioSection.employees)
                             : null,
                         icon: const Icon(Icons.person_add_alt_1),
                         label: const Text('Tambah karyawan'),
@@ -209,8 +205,7 @@ class _StudioDashboardPageState extends State<StudioDashboardPage>
                         label: const Text('Unduh aplikasi'),
                       ),
                       TextButton(
-                        onPressed: () =>
-                            portal.openStudio(StudioSection.plan),
+                        onPressed: () => portal.openStudio(StudioSection.plan),
                         child: const Text('Lihat paket'),
                       ),
                     ],

@@ -71,7 +71,9 @@ class _WarehouseLogisticsPanelState extends State<WarehouseLogisticsPanel> {
         Text('Putaway', style: Theme.of(context).textTheme.titleMedium),
         TextField(
           controller: _boxId,
-          decoration: const InputDecoration(labelText: 'Box id / unique code id'),
+          decoration: const InputDecoration(
+            labelText: 'Box id / unique code id',
+          ),
         ),
         TextField(
           controller: _location,

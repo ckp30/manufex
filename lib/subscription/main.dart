@@ -129,10 +129,8 @@ class _SubscriptionAppState extends State<SubscriptionApp> {
         final blocked = widget.blockedAppAccess || isFloorAppPath(routeName);
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (context) => PortalPage(
-            portal: _portal,
-            blockedAppAccess: blocked,
-          ),
+          builder: (context) =>
+              PortalPage(portal: _portal, blockedAppAccess: blocked),
         );
       },
     );

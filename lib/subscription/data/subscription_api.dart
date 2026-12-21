@@ -413,10 +413,14 @@ class SubscriptionApi implements SubscriptionGateway {
       if (appLinkFunctionMissing(failure)) return 'function_not_found';
       return appLinkErrorText(failure.details);
     } on AuthException catch (error, stackTrace) {
-      debugPrint('App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+      debugPrint(
+        'App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace',
+      );
       return sanitizeUserFacingError(error);
     } catch (error, stackTrace) {
-      debugPrint('App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace');
+      debugPrint(
+        'App link email failed: ${sanitizeErrorForLog(error)}\n$stackTrace',
+      );
       return sanitizeUserFacingError(error);
     }
   }

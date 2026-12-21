@@ -78,8 +78,7 @@ class DatabaseBloatMaintenance {
     } catch (error, stackTrace) {
       final message = error.toString();
       // Expected when JWT is missing or EXECUTE was not granted on remote.
-      if (message.contains('42501') ||
-          message.contains('permission denied')) {
+      if (message.contains('42501') || message.contains('permission denied')) {
         debugPrint('Database bloat check skipped (no permission)');
         return;
       }

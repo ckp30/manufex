@@ -69,9 +69,7 @@ class _PreviewPage extends StatelessWidget {
                 title: 'Hero (full screen)',
                 child: const SizedBox(
                   height: 320,
-                  child: ManufexLoadingScreen(
-                    label: 'Memuat Manufex…',
-                  ),
+                  child: ManufexLoadingScreen(label: 'Memuat Manufex…'),
                 ),
               ),
             ],

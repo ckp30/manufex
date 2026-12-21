@@ -338,7 +338,9 @@ class ProductionInsightsAgent {
         sections: [
           InsightSection(
             title: noActive ? 'Langkah Selanjutnya' : 'Rekomendasi',
-            icon: noActive ? Icons.add_task_outlined : Icons.check_circle_outline,
+            icon: noActive
+                ? Icons.add_task_outlined
+                : Icons.check_circle_outline,
             tone: noActive ? InsightTone.warning : InsightTone.positive,
             items: [
               noActive

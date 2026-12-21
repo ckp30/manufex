@@ -16,7 +16,9 @@ class TenantLocalGuard {
   final SharedPreferences _preferences;
 
   String? get lastAccountId {
-    final raw = _preferences.getString(AppConstants.lastSubscriptionAccountIdKey);
+    final raw = _preferences.getString(
+      AppConstants.lastSubscriptionAccountIdKey,
+    );
     final trimmed = raw?.trim();
     if (trimmed == null || trimmed.isEmpty) return null;
     return trimmed;

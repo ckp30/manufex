@@ -124,9 +124,10 @@ abstract final class BomCalculator {
       return BomResult.failed(const BomIssue('order_uom_mismatch'));
     }
 
-    final structure = BomRules.bom(recipe: recipe, snapshot: snapshot)
-        .where((issue) => _blocksPlanning(issue.code))
-        .toList(growable: false);
+    final structure = BomRules.bom(
+      recipe: recipe,
+      snapshot: snapshot,
+    ).where((issue) => _blocksPlanning(issue.code)).toList(growable: false);
     if (structure.isNotEmpty) {
       return BomResult(
         tree: const [],
@@ -159,7 +160,9 @@ abstract final class BomCalculator {
         final item = snapshot.item(entry.key);
         final unit = item == null ? null : snapshot.unit(item.baseUomId);
         if (item == null || unit == null) {
-          return BomResult.failed(BomIssue('line_item_missing', subject: entry.key));
+          return BomResult.failed(
+            BomIssue('line_item_missing', subject: entry.key),
+          );
         }
         needs.add(
           BomNeed(

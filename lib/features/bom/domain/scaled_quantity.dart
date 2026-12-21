@@ -66,11 +66,15 @@ class ScaledQuantity implements Comparable<ScaledQuantity> {
   }
 
   ScaledQuantity operator +(ScaledQuantity other) {
-    return ScaledQuantity._(_fit(BigInt.from(units) + BigInt.from(other.units)));
+    return ScaledQuantity._(
+      _fit(BigInt.from(units) + BigInt.from(other.units)),
+    );
   }
 
   ScaledQuantity operator -(ScaledQuantity other) {
-    return ScaledQuantity._(_fit(BigInt.from(units) - BigInt.from(other.units)));
+    return ScaledQuantity._(
+      _fit(BigInt.from(units) - BigInt.from(other.units)),
+    );
   }
 
   ScaledQuantity operator *(ScaledQuantity other) {

@@ -42,10 +42,7 @@ class PortalPage extends StatelessWidget {
             portal: portal,
             blockedAppAccess: blockedAppAccess,
           ),
-          _ => _Workspace(
-            portal: portal,
-            blockedAppAccess: blockedAppAccess,
-          ),
+          _ => _Workspace(portal: portal, blockedAppAccess: blockedAppAccess),
         };
       },
     );
@@ -53,10 +50,7 @@ class PortalPage extends StatelessWidget {
 }
 
 class _Workspace extends StatelessWidget {
-  const _Workspace({
-    required this.portal,
-    this.blockedAppAccess = false,
-  });
+  const _Workspace({required this.portal, this.blockedAppAccess = false});
 
   final PortalController portal;
   final bool blockedAppAccess;
